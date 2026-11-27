@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -224,6 +226,18 @@ async def test_read_is_one_call_per_bundle(capsys: pytest.CaptureFixture[str]) -
     bundle_id, value_ids, first = client.reads[0]
     assert bundle_id == 1000 and len(value_ids) == 42 and first is True
     assert "0 of 42 returned" in capsys.readouterr().out
+
+
+def test_script_imports_outside_pytest() -> None:
+    """pytest imports homeassistant first; a plain interpreter must work too."""
+    result = subprocess.run(
+        [sys.executable, "-c", "import scripts.record_fixtures"],
+        cwd=Path(__file__).parents[1],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_summary_hides_zero_length_windows() -> None:
