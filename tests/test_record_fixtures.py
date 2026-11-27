@@ -198,7 +198,7 @@ def test_summary_reports_unexpected_shapes() -> None:
 class _Client:
     def __init__(self, description: dict, values: list[Value] | Exception) -> None:
         self.description, self.values = description, values
-        self.reads: list[tuple[int, list[int]]] = []
+        self.reads: list[tuple[int, list[int], bool]] = []
         self.login_count = 1
 
     async def get_systems(self) -> list[System]:
@@ -208,7 +208,7 @@ class _Client:
         return self.description
 
     async def get_values(self, system, bundle_id, value_ids, *, first=False):
-        self.reads.append((bundle_id, list(value_ids)))
+        self.reads.append((bundle_id, list(value_ids), first))
         if isinstance(self.values, Exception):
             raise self.values
         return self.values
@@ -221,9 +221,28 @@ async def test_read_is_one_call_per_bundle(capsys: pytest.CaptureFixture[str]) -
     client = _Client(json.loads(REAL.read_text(encoding="utf-8")), [])
     await rf.read_time_programs(client)
     assert len(client.reads) == 1
-    bundle_id, value_ids = client.reads[0]
-    assert bundle_id == 1000 and len(value_ids) == 42
+    bundle_id, value_ids, first = client.reads[0]
+    assert bundle_id == 1000 and len(value_ids) == 42 and first is True
     assert "0 of 42 returned" in capsys.readouterr().out
+
+
+def test_summary_hides_zero_length_windows() -> None:
+    values = {10: Value(10, "06:30-06:30;00:00-00:00", 1)}
+    text = "\n".join(rf.summarize([_program()], values))
+    assert "06:30" not in text
+    assert "other zero-length slots: 1" in text
+    assert "empty slot forms: ['00:00-00:00']" in text
+
+
+async def test_read_refuses_other_bundle(capsys: pytest.CaptureFixture[str]) -> None:
+    description = json.loads(REAL.read_text(encoding="utf-8"))
+    for menu in description["MenuItems"]:
+        for tab in rf._tabs(menu):
+            tab["BundleId"] = 2000
+    client = _Client(description, [])
+    await rf.read_time_programs(client)
+    assert client.reads == []
+    assert "expected day ValueIds in bundle 1000 only" in capsys.readouterr().out
 
 
 async def test_read_reports_refused_value_ids(capsys: pytest.CaptureFixture[str]) -> None:

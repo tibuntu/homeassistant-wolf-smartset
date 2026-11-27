@@ -221,6 +221,7 @@ def _window_stats(values: list[str]) -> list[str]:
     counts: Counter[int] = Counter()
     minutes: set[str] = set()
     empty_forms: set[str] = set()
+    other_zero = 0
     end_forms: set[str] = set()
     empties_at_end = ascending = True
     for value in values:
@@ -233,7 +234,10 @@ def _window_stats(values: list[str]) -> list[str]:
             start, _, end = slot.partition("-")
             minutes |= {start[3:], end[3:]}
             if empty:
-                empty_forms.add(slot)
+                if slot == EMPTY_SLOT:
+                    empty_forms.add(slot)
+                else:
+                    other_zero += 1
             else:
                 windows.append((start, end))
                 if end in ("00:00", "23:59", "24:00"):
@@ -244,6 +248,7 @@ def _window_stats(values: list[str]) -> list[str]:
         f"slot counts: {dict(sorted(counts.items()))}",
         f"minute values: {sorted(minutes)}",
         f"empty slot forms: {sorted(empty_forms)}",
+        f"other zero-length slots: {other_zero}",
         f"empty slots only at the end: {empties_at_end}",
         f"windows ascending: {ascending}",
         f"end-of-day forms: {sorted(end_forms)}",
