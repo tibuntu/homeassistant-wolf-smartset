@@ -18,13 +18,25 @@ SessionId like the portal. Writes only fault_messages.json; the other fixtures
 stay untouched.
 
     .venv/bin/python scripts/record_fixtures.py --faults tests/fixtures/real
+
+Time programs (read-only measurement): login, system list, description, then
+exactly one GetParameterValues call per bundle (bundle 1000, first=True) for
+the day values of every weekly time program. Prints shapes and counts only,
+never a switching time, and writes no file.
+
+    .venv/bin/python scripts/record_fixtures.py --time-programs
 """
 
 import asyncio
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
 import getpass
+from itertools import pairwise
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -32,7 +44,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from custom_components.wolf_smartset.api import WolfClient
+from custom_components.wolf_smartset.api import ParameterReadError, Value, WolfClient
 from custom_components.wolf_smartset.model import parse_description
 from custom_components.wolf_smartset.redact import (
     redact_description,
@@ -128,6 +140,184 @@ async def record(target: Path) -> None:
     print(f"logins: {client.login_count}; files in {target}")
 
 
+SLOT = re.compile(r"\d\d:\d\d-\d\d:\d\d")  # fullmatch per slot
+EMPTY_SLOT = "00:00-00:00"
+DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+
+@dataclass(frozen=True)
+class TimeProgram:
+    circuit: str  # selector Group without the "073_" sort prefix, else the tab name
+    bundle_id: int  # BundleId of the tab the selector is in
+    selector_value_id: int
+    active: str | None  # the selector's Value in the description when ValueState is 1
+    days: tuple[tuple[int, ...], ...]  # per program in container order: seven day ValueIds, Mo..So
+
+
+def _flatten(descriptors: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    for descriptor in descriptors:
+        yield descriptor
+        yield from _flatten(descriptor.get("ChildParameterDescriptors") or [])
+
+
+def _tabs(menu: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    yield from menu.get("TabViews") or []
+    for sub in menu.get("SubMenuEntries") or []:
+        yield from _tabs(sub)
+
+
+def _all_descriptors(
+    description: dict[str, Any],
+) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    """(tab, descriptor) for every descriptor of the description."""
+    for menu in description.get("MenuItems") or []:
+        for tab in _tabs(menu):
+            for descriptor in _flatten(tab.get("ParameterDescriptors") or []):
+                yield tab, descriptor
+
+
+def find_time_programs(description: dict[str, Any]) -> list[TimeProgram]:
+    programs: list[TimeProgram] = []
+    for tab, selector in _all_descriptors(description):
+        if selector.get("ControlType") != 13:
+            continue
+        days = []
+        for container in selector.get("ChildParameterDescriptors") or []:
+            if container.get("ControlType") != 19:
+                continue
+            ids = tuple(
+                c["ValueId"]
+                for c in container.get("ChildParameterDescriptors") or []
+                if c.get("ControlType") == 14
+            )
+            if len(ids) == 7:
+                days.append(ids)
+        group = selector.get("Group")
+        head, sep, tail = (group or "").partition("_")
+        circuit = (tail if sep and head.isdigit() else group) or tab.get("TabName") or "?"
+        programs.append(
+            TimeProgram(
+                circuit,
+                tab["BundleId"],
+                selector["ValueId"],
+                selector.get("Value") if selector.get("ValueState") == 1 else None,
+                tuple(days),
+            )
+        )
+    return programs
+
+
+def day_descriptors(description: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    """ValueId -> ControlType 14 descriptor."""
+    return {d["ValueId"]: d for _, d in _all_descriptors(description) if d.get("ControlType") == 14}
+
+
+def shape(value: str | None) -> str:
+    return "<none>" if value is None else re.sub(r"\d", "9", value)
+
+
+def _window_stats(values: list[str]) -> list[str]:
+    """Statistics over well-formed values; prints no digit pair except minutes."""
+    counts: Counter[int] = Counter()
+    minutes: set[str] = set()
+    empty_forms: set[str] = set()
+    end_forms: set[str] = set()
+    empties_at_end = ascending = True
+    for value in values:
+        slots = value.split(";")
+        counts[len(slots)] += 1
+        empties = [s.partition("-")[0] == s.partition("-")[2] for s in slots]
+        empties_at_end &= empties == sorted(empties)
+        windows = []
+        for slot, empty in zip(slots, empties, strict=True):
+            start, _, end = slot.partition("-")
+            minutes |= {start[3:], end[3:]}
+            if empty:
+                empty_forms.add(slot)
+            else:
+                windows.append((start, end))
+                if end in ("00:00", "23:59", "24:00"):
+                    end_forms.add(end)
+        windows.sort()
+        ascending &= all(a[1] <= b[0] for a, b in pairwise(windows))
+    return [
+        f"slot counts: {dict(sorted(counts.items()))}",
+        f"minute values: {sorted(minutes)}",
+        f"empty slot forms: {sorted(empty_forms)}",
+        f"empty slots only at the end: {empties_at_end}",
+        f"windows ascending: {ascending}",
+        f"end-of-day forms: {sorted(end_forms)}",
+    ]
+
+
+def summarize(programs: list[TimeProgram], values: dict[int, Value]) -> list[str]:
+    """Shapes and counts of the day values; never a switching time."""
+    ids = [vid for p in programs for days in p.days for vid in days]
+    got = [values[vid] for vid in ids if vid in values]
+    states = Counter(v.state for v in got)
+    well_formed = [
+        v.value
+        for v in got
+        if v.value is not None and all(SLOT.fullmatch(s) for s in v.value.split(";"))
+    ]
+    lines = [
+        f"{len(got)} of {len(ids)} returned",
+        f"states: {dict(sorted(states.items(), key=lambda kv: (kv[0] is None, kv[0] or 0)))}",
+        f"shapes: {dict(Counter(shape(v.value) for v in got).most_common())}",
+        f"well-formed: {len(well_formed)} of {len(got)}",
+        *_window_stats(well_formed),
+    ]
+    for program in programs:
+        for number, days in enumerate(program.days, 1):
+            states_text = " ".join(
+                f"{day}={values[vid].state if vid in values else '-'}"
+                for day, vid in zip(DAYS, days, strict=True)
+            )
+            lines.append(f"{program.circuit} program {number}: {states_text}")
+    return lines
+
+
+async def read_time_programs(client: WolfClient | None = None) -> None:
+    """One read of the day values per bundle; prints shapes and counts only."""
+    http: httpx.AsyncClient | None = None
+    if client is None:
+        username, password = credentials()
+        http = httpx.AsyncClient(timeout=30)
+        client = WolfClient(http, username, password)
+    try:
+        system = (await client.get_systems())[0]
+        description = await client.get_description(system)
+        programs = find_time_programs(description)
+        for index, program in enumerate(programs):
+            print(f"--circuit {index}: {program.circuit}, active program {program.active}")
+        descriptors = day_descriptors(description)
+        states = Counter(d.get("ValueState") for d in descriptors.values())
+        carrying = sum(1 for d in descriptors.values() if d.get("Value") is not None)
+        print(
+            f"description: ValueState {dict(states)}, "
+            f"{carrying} of {len(descriptors)} carry a Value"
+        )
+        by_bundle: dict[int, set[int]] = {}
+        for program in programs:
+            by_bundle.setdefault(program.bundle_id, set()).update(
+                vid for days in program.days for vid in days
+            )
+        if set(by_bundle) != {1000}:
+            print(f"expected day ValueIds in bundle 1000 only, found {sorted(by_bundle)}")
+            return
+        try:
+            values = await client.get_values(system, 1000, sorted(by_bundle[1000]), first=True)
+        except ParameterReadError:
+            print("bundle 1000 refused the day ValueIds")
+        else:
+            print("\n".join(summarize(programs, {v.value_id: v for v in values})))
+    finally:
+        if http is not None:
+            await client.close()
+            await http.aclose()
+    print(f"logins: {client.login_count}")
+
+
 def write(path: Path, data: Any) -> None:
     """Pretty JSON, UTF-8."""
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -135,6 +325,9 @@ def write(path: Path, data: Any) -> None:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "--time-programs" in args:
+        asyncio.run(read_time_programs())
+        sys.exit()
     faults = "--faults" in args
     paths = [a for a in args if a != "--faults"]
     out = Path(paths[0] if paths else "tests/fixtures/real")

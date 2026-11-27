@@ -1,5 +1,11 @@
-"""Redaction helpers used by the fixture recorder."""
+"""Redaction helpers and the read-only time program mode of the fixture recorder."""
 
+import json
+from pathlib import Path
+
+import pytest
+
+from custom_components.wolf_smartset.api import ParameterReadError, System, Value
 from custom_components.wolf_smartset.redact import (
     REDACTED,
     redact_faults,
@@ -7,6 +13,7 @@ from custom_components.wolf_smartset.redact import (
     redact_values,
     secret_value_ids,
 )
+from scripts import record_fixtures as rf
 
 DESCRIPTION = {
     "MenuItems": [
@@ -98,3 +105,129 @@ def test_redact_values() -> None:
             {"ValueId": 5, "State": 0},
         ],
     }
+
+
+REAL = Path(__file__).parent / "fixtures" / "real" / "description_0.json"
+# Invented windows; none of these strings may appear in any summary line.
+DAY_A = "05:10-07:20;16:30-22:40;00:00-00:00;00:00-00:00;00:00-00:00"
+DAY_B = "06:00-23:59;00:00-00:00;00:00-00:00;00:00-00:00;00:00-00:00"
+
+
+def test_find_time_programs_in_real_description() -> None:
+    programs = rf.find_time_programs(json.loads(REAL.read_text(encoding="utf-8")))
+    assert [(p.circuit, p.bundle_id, len(p.days)) for p in programs] == [
+        ("Mischerkreis 1", 1000, 3),
+        ("Warmwasser", 1000, 3),
+    ]
+    assert all(len(days) == 7 for p in programs for days in p.days)
+    assert programs[0].selector_value_id == 36001600001
+    assert [p.active for p in programs] == ["1", "2"]
+    assert programs[0].days[0][0] == 32006300001
+
+
+def test_program_without_seven_days_is_left_out() -> None:
+    def container(first: int, count: int) -> dict:
+        return {
+            "ValueId": 0,
+            "ControlType": 19,
+            "ChildParameterDescriptors": [
+                {"ValueId": first + i, "ControlType": 14, "Name": "Mo"} for i in range(count)
+            ],
+        }
+
+    description = {
+        "MenuItems": [
+            {
+                "TabViews": [
+                    {
+                        "TabName": "Heizung",
+                        "BundleId": 1000,
+                        "ParameterDescriptors": [
+                            {
+                                "ValueId": 9,
+                                "ControlType": 13,
+                                "ChildParameterDescriptors": [container(10, 7), container(20, 6)],
+                            }
+                        ],
+                    }
+                ]
+            }
+        ]
+    }
+    (program,) = rf.find_time_programs(description)
+    assert program.circuit == "Heizung"
+    assert program.days == (tuple(range(10, 17)),)
+
+
+def test_shape() -> None:
+    assert rf.shape(DAY_A) == "99:99-99:99;99:99-99:99;99:99-99:99;99:99-99:99;99:99-99:99"
+    assert rf.shape(None) == "<none>"
+
+
+def _program() -> rf.TimeProgram:
+    return rf.TimeProgram("Warmwasser", 1000, 1, "1", (tuple(range(10, 17)),))
+
+
+def test_summary_never_prints_a_window() -> None:
+    values = {vid: Value(vid, DAY_A if vid % 2 else DAY_B, 1) for vid in range(10, 17)}
+    text = "\n".join(rf.summarize([_program()], values))
+    for window in ("05:10", "07:20", "16:30", "22:40", "06:00"):
+        assert window not in text
+    assert "7 of 7 returned" in text
+    assert "states: {1: 7}" in text
+    assert "well-formed: 7 of 7" in text
+    assert "minute values: ['00', '10', '20', '30', '40', '59']" in text
+    assert "empty slots only at the end: True" in text
+    assert "windows ascending: True" in text
+    assert "end-of-day forms: ['23:59']" in text
+
+
+def test_summary_reports_unexpected_shapes() -> None:
+    values = {
+        10: Value(10, "0500-0700", 1),
+        11: Value(11, None, 4),
+        12: Value(12, "05:00-07:00;16:00-22:00;00:00-00:00", 1),
+    }
+    text = "\n".join(rf.summarize([_program()], values))
+    assert "3 of 7 returned" in text
+    assert "well-formed: 1 of 3" in text
+    assert "9999-9999" in text and "<none>" in text
+    assert "states: {1: 2, 4: 1}" in text
+
+
+class _Client:
+    def __init__(self, description: dict, values: list[Value] | Exception) -> None:
+        self.description, self.values = description, values
+        self.reads: list[tuple[int, list[int]]] = []
+        self.login_count = 1
+
+    async def get_systems(self) -> list[System]:
+        return [System(1, 2, "x")]
+
+    async def get_description(self, system: System) -> dict:
+        return self.description
+
+    async def get_values(self, system, bundle_id, value_ids, *, first=False):
+        self.reads.append((bundle_id, list(value_ids)))
+        if isinstance(self.values, Exception):
+            raise self.values
+        return self.values
+
+    async def close(self) -> None:
+        pass
+
+
+async def test_read_is_one_call_per_bundle(capsys: pytest.CaptureFixture[str]) -> None:
+    client = _Client(json.loads(REAL.read_text(encoding="utf-8")), [])
+    await rf.read_time_programs(client)
+    assert len(client.reads) == 1
+    bundle_id, value_ids = client.reads[0]
+    assert bundle_id == 1000 and len(value_ids) == 42
+    assert "0 of 42 returned" in capsys.readouterr().out
+
+
+async def test_read_reports_refused_value_ids(capsys: pytest.CaptureFixture[str]) -> None:
+    client = _Client(json.loads(REAL.read_text(encoding="utf-8")), ParameterReadError("x"))
+    await rf.read_time_programs(client)
+    assert len(client.reads) == 1
+    assert "bundle 1000 refused the day ValueIds" in capsys.readouterr().out
