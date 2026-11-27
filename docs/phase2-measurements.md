@@ -78,6 +78,30 @@ Without an S0 electricity meter the portal reports Verbrauch, JAZ, TAZ and MAZ a
 - **COP:** 994 kWh heat (Wolf's counters, HTG + DHW) / 183 kWh electricity (integrated `power_consumption_wp_ehz`) = about 5.4.
 - **Accuracy:** integrating the thermal power the same way gives 1153 kWh against 994 kWh on Wolf's own counter, 16 % too high. An integrated power sensor is therefore an estimate of ±15 to 20 %.
 
+## 2026-11-27 – Time program day values (read-only, `scripts/record_fixtures.py --time-programs`)
+
+One login, system list, description, then one `GetParameterValues` call on bundle 1000 (`IsSubBundle: false`, `GuiIdChanged: true`) with the 42 day ValueIds (`ControlType 14`). Nothing written. The script prints states, counts and shapes (every digit replaced by `9`), never a switching time. Design: `docs/superpowers/specs/2026-11-27-time-program-editing-design.md`, measurement M1.
+
+| Check | Result |
+|---|---|
+| Time programs in the description | 2: "Mischerkreis 1" (active program 1), "Warmwasser" (active program 2), three programs of seven days each |
+| Day values embedded in the description | 7 of 42 carry a `Value` (`ValueState` 1: 7, 0: 35) |
+| Day values returned by the read | 42 of 42 entries returned |
+| `State` of the returned entries | 1: 7, 0: 35. In the portal's `EnParamState`, 0 is `ReadPending` (`docs/discovery.md`, section 4.2): the value has been requested from the gateway and has not arrived yet |
+| Which days have `State 1` | all seven days of "Mischerkreis 1" program 1; every other program (heating 2 and 3, DHW 1 to 3) has `State 0` on all days |
+| Shapes | `<none>`: 35, `99:99-99:99;99:99-99:99;99:99-99:99;99:99-99:99;99:99-99:99`: 7 |
+| Well-formed values | 7 of 42 (all that carry a value) |
+| Slot count | 5 on all 7 |
+| Minute values | only `00` |
+| Empty slot form | `00:00-00:00`, no other zero-length slots, empty slots only at the end |
+| Windows ascending | yes |
+| End-of-day forms (`00:00`, `23:59`, `24:00` as end of a window) | none in these seven days |
+| Logins | 1 |
+
+Result: the format is the reported one (five `HH:MM-HH:MM` slots joined by `;`, unused slots `00:00-00:00`). Bundle 1000 accepts the day ValueIds, but a single read returned a value for one program only. It is not the active program in general: the active DHW program came back with `State 0`. The description carries the same seven values, so the portal already had them before this read. Open: whether the other 35 values arrive on a later read of bundle 1000 (the portal fetches lazily after the first request) or only through the portal's dialog read (sub bundle 400, `IsSubBundle: true`).
+
+Outcome: partly readable through bundle 1000 (7 of 42, one program).
+
 ## Next measurements (HA test run)
 
 - Logins per day: not logged; only the diagnostics (`login_count`, `last_login`) have them. Availability from the recorder is the proxy (section above).
