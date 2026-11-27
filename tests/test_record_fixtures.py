@@ -198,7 +198,9 @@ def test_summary_reports_unexpected_shapes() -> None:
 
 
 class _Client:
-    def __init__(self, description: dict, values: list[Value] | Exception) -> None:
+    """`values`: one result per read (list of Value or Exception); the last repeats."""
+
+    def __init__(self, description: dict, values: list[list[Value] | Exception]) -> None:
         self.description, self.values = description, values
         self.reads: list[tuple[int, list[int], bool]] = []
         self.login_count = 1
@@ -211,21 +213,63 @@ class _Client:
 
     async def get_values(self, system, bundle_id, value_ids, *, first=False):
         self.reads.append((bundle_id, list(value_ids), first))
-        if isinstance(self.values, Exception):
-            raise self.values
-        return self.values
+        result = self.values[min(len(self.reads), len(self.values)) - 1]
+        if isinstance(result, Exception):
+            raise result
+        return result
 
     async def close(self) -> None:
         pass
 
 
-async def test_read_is_one_call_per_bundle(capsys: pytest.CaptureFixture[str]) -> None:
-    client = _Client(json.loads(REAL.read_text(encoding="utf-8")), [])
-    await rf.read_time_programs(client)
-    assert len(client.reads) == 1
-    bundle_id, value_ids, first = client.reads[0]
-    assert bundle_id == 1000 and len(value_ids) == 42 and first is True
-    assert "0 of 42 returned" in capsys.readouterr().out
+class _Sleep:
+    def __init__(self) -> None:
+        self.calls: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)
+
+
+def _real() -> dict:
+    return json.loads(REAL.read_text(encoding="utf-8"))
+
+
+def _real_ids() -> list[int]:
+    return sorted(vid for p in rf.find_time_programs(_real()) for d in p.days for vid in d)
+
+
+def _pending() -> list[Value]:
+    return [Value(vid, None, 0) for vid in _real_ids()]
+
+
+def _complete() -> list[Value]:
+    return [Value(vid, DAY_A, 1) for vid in _real_ids()]
+
+
+async def test_read_stops_when_all_values_arrive(capsys: pytest.CaptureFixture[str]) -> None:
+    client, sleep = _Client(_real(), [_complete()]), _Sleep()
+    await rf.read_time_programs(client, sleep=sleep)
+    assert len(client.reads) == 1 and sleep.calls == []
+    assert client.reads[0] == (1000, _real_ids(), True)
+    out = capsys.readouterr().out
+    assert "read 1:" in out and "read 2" not in out
+    assert "05:10" not in out
+
+
+async def test_read_repeats_while_values_are_pending(capsys: pytest.CaptureFixture[str]) -> None:
+    client, sleep = _Client(_real(), [_pending()]), _Sleep()
+    await rf.read_time_programs(client, sleep=sleep)
+    assert len(client.reads) == 3 and sleep.calls == [60, 60]
+    assert all(read == (1000, _real_ids(), True) for read in client.reads)
+    out = capsys.readouterr().out
+    assert "read 2 (after 60 s):" in out and "read 3 (after 120 s):" in out
+
+
+async def test_read_stops_at_the_read_that_completes(capsys: pytest.CaptureFixture[str]) -> None:
+    client, sleep = _Client(_real(), [_pending(), _complete()]), _Sleep()
+    await rf.read_time_programs(client, sleep=sleep)
+    assert len(client.reads) == 2 and sleep.calls == [60]
+    assert "05:10" not in capsys.readouterr().out
 
 
 def test_script_imports_outside_pytest() -> None:
@@ -253,14 +297,14 @@ async def test_read_refuses_other_bundle(capsys: pytest.CaptureFixture[str]) -> 
     for menu in description["MenuItems"]:
         for tab in rf._tabs(menu):
             tab["BundleId"] = 2000
-    client = _Client(description, [])
-    await rf.read_time_programs(client)
-    assert client.reads == []
+    client, sleep = _Client(description, [[]]), _Sleep()
+    await rf.read_time_programs(client, sleep=sleep)
+    assert client.reads == [] and sleep.calls == []
     assert "expected day ValueIds in bundle 1000 only" in capsys.readouterr().out
 
 
 async def test_read_reports_refused_value_ids(capsys: pytest.CaptureFixture[str]) -> None:
-    client = _Client(json.loads(REAL.read_text(encoding="utf-8")), ParameterReadError("x"))
-    await rf.read_time_programs(client)
-    assert len(client.reads) == 1
+    client, sleep = _Client(_real(), [ParameterReadError("x")]), _Sleep()
+    await rf.read_time_programs(client, sleep=sleep)
+    assert len(client.reads) == 1 and sleep.calls == []
     assert "bundle 1000 refused the day ValueIds" in capsys.readouterr().out

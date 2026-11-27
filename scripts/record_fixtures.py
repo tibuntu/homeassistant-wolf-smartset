@@ -20,16 +20,18 @@ stay untouched.
     .venv/bin/python scripts/record_fixtures.py --faults tests/fixtures/real
 
 Time programs (read-only measurement): login, system list, description, then
-exactly one GetParameterValues call per bundle (bundle 1000, first=True) for
-the day values of every weekly time program. Prints shapes and counts only,
-never a switching time, and writes no file.
+GetParameterValues (bundle 1000, first=True) for the day values of every weekly
+time program. Values can come back ReadPending (State 0, no value), so the mode
+sends up to three identical reads, 60 s apart, in one login, and stops early once
+every value has State 1. Prints shapes and counts only, never a switching time,
+and writes no file.
 
     .venv/bin/python scripts/record_fixtures.py --time-programs
 """
 
 import asyncio
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 import getpass
 from itertools import pairwise
@@ -144,6 +146,9 @@ async def record(target: Path) -> None:
 SLOT = re.compile(r"\d\d:\d\d-\d\d:\d\d")  # fullmatch per slot
 EMPTY_SLOT = "00:00-00:00"
 DAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+READS = 3
+READ_INTERVAL = 60  # seconds, MIN_SCAN_INTERVAL of the integration
+STATE_OK = 1  # portal EnParamState; 0 is ReadPending
 
 
 @dataclass(frozen=True)
@@ -283,8 +288,12 @@ def summarize(programs: list[TimeProgram], values: dict[int, Value]) -> list[str
     return lines
 
 
-async def read_time_programs(client: WolfClient | None = None) -> None:
-    """One read of the day values per bundle; prints shapes and counts only."""
+async def read_time_programs(
+    client: WolfClient | None = None,
+    *,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Up to READS identical reads of the day values; prints shapes and counts only."""
     http: httpx.AsyncClient | None = None
     if client is None:
         username, password = credentials()
@@ -311,12 +320,20 @@ async def read_time_programs(client: WolfClient | None = None) -> None:
         if set(by_bundle) != {1000}:
             print(f"expected day ValueIds in bundle 1000 only, found {sorted(by_bundle)}")
             return
-        try:
-            values = await client.get_values(system, 1000, sorted(by_bundle[1000]), first=True)
-        except ParameterReadError:
-            print("bundle 1000 refused the day ValueIds")
-        else:
-            print("\n".join(summarize(programs, {v.value_id: v for v in values})))
+        ids = sorted(by_bundle[1000])
+        for n in range(1, READS + 1):
+            if n > 1:
+                await sleep(READ_INTERVAL)
+            try:
+                values = await client.get_values(system, 1000, ids, first=True)
+            except ParameterReadError:
+                print("bundle 1000 refused the day ValueIds")
+                break
+            by_id = {v.value_id: v for v in values}
+            print("read 1:" if n == 1 else f"read {n} (after {(n - 1) * READ_INTERVAL} s):")
+            print("\n".join(summarize(programs, by_id)))
+            if all(vid in by_id and by_id[vid].state == STATE_OK for vid in ids):
+                break
     finally:
         if http is not None:
             await client.close()
