@@ -102,7 +102,27 @@ Result: the format is the reported one (five `HH:MM-HH:MM` slots joined by `;`, 
 
 Second run about ten minutes later (new login, same single read): identical in every line, 7 of 42 with `State 1`. Waiting between sessions does not resolve the pending values.
 
-Outcome: partly readable through bundle 1000 (7 of 42, one program).
+Third run, after the owner opened the time program dialog of "Warmwasser" program 2 in the Wolf app (viewed, nothing changed) and with the script repeating the read in one login (three identical reads, 60 s apart):
+
+| Check | Result |
+|---|---|
+| Day values embedded in the description | 14 of 42 (`ValueState` 1: 14, 0: 28) |
+| Read 1 | `State` 1: 14, 0: 28. New with `State 1`: all seven days of "Warmwasser" program 2; "Mischerkreis 1" program 1 as before |
+| Read 2 (after 60 s) and read 3 (after 120 s) | identical to read 1; no pending value arrived |
+| Programs of the same circuit that were not opened ("Warmwasser" 1 and 3) | still `State 0` |
+| Format of the 14 values | five slots each, empty slot `00:00-00:00` only at the end, windows ascending |
+| Minute values | `00`, `30`, `45`: the granularity is 15 minutes or finer |
+| End-of-day forms | none in these 14 days |
+| Logins | 1 |
+
+Findings:
+
+1. The portal delivers the day values of a program only after its dialog has been opened (the portal's sub bundle read, `SubBundleId 400`). After that they stay readable through bundle 1000, across sessions: "Mischerkreis 1" program 1 was readable in all three runs without being opened today.
+2. The dialog read is per program: opening program 2 did not deliver programs 1 and 3 of the same circuit.
+3. A read of bundle 1000 does not trigger the fetch, neither once nor repeated in the same session.
+4. Open: whether a value that became readable this way follows later changes (a write, an edit on the BM-2) or stays a snapshot, as the expert bundle does (section 2026-10-27).
+
+Outcome: not readable through bundle 1000 alone; readable through bundle 1000 only for programs whose dialog was opened before.
 
 ## Next measurements (HA test run)
 
