@@ -100,6 +100,8 @@ One login, system list, description, then one `GetParameterValues` call on bundl
 
 Result: the format is the reported one (five `HH:MM-HH:MM` slots joined by `;`, unused slots `00:00-00:00`). Bundle 1000 accepts the day ValueIds, but a single read returned a value for one program only. It is not the active program in general: the active DHW program came back with `State 0`. The description carries the same seven values, so the portal already had them before this read. Open: whether the other 35 values arrive on a later read of bundle 1000 (the portal fetches lazily after the first request) or only through the portal's dialog read (sub bundle 400, `IsSubBundle: true`).
 
+Second run about ten minutes later (new login, same single read): identical in every line, 7 of 42 with `State 1`. Waiting between sessions does not resolve the pending values.
+
 Outcome: partly readable through bundle 1000 (7 of 42, one program).
 
 ## Next measurements (HA test run)

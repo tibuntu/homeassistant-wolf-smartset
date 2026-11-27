@@ -51,7 +51,7 @@
 - [ ] `find_time_programs` returns, for `tests/fixtures/real/description_0.json`, two entries (bundle 1000 each) with three programs of seven day ValueIds each; program 1 of the first entry starts with `32006300001`.
 - [ ] A program container without exactly seven `ControlType 14` children is left out of `days`; the other programs stay.
 - [ ] No invented window from the test input appears in the summary lines.
-- [ ] The mode performs exactly one `get_values` call per bundle and writes no file.
+- [ ] The mode writes no file. It sends one `get_values` call on bundle 1000 and repeats the identical call at most twice more, 60 s apart, only while a day value is not `State 1` (changed 2026-11-27 after the first two real runs returned 35 values as `ReadPending`).
 - [ ] `ParameterReadError` is printed as a result line; the script exits without a second read.
 
 **Verify:** `rtk uv run pytest tests/test_record_fixtures.py -q --no-cov` → all pass; `rtk uv run ruff check . && rtk uv run ruff format --check .` → clean
