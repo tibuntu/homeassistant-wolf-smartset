@@ -48,6 +48,9 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 addopts = [
+    # respx (pulled in by pytest-homeassistant) imports httpx from its plugin.
+    # If it loads before homeassistant, httpx2.alias_httpx() raises. Unused here.
+    "-p", "no:respx",
     "--strict-config",
     "--strict-markers",
     "--cov=custom_components.wolf_smartset",
