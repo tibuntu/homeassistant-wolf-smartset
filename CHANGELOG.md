@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.3](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.2...v0.8.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **tests:** disable respx pytest plugin to keep httpx import order stable ([9c03bdf](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/9c03bdf796c051b676288995ecd648ea29967986))
+
 ## [0.8.2](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.1...v0.8.2) (2026-11-23)
 
 
