@@ -243,8 +243,7 @@ async def test_unreadable_value_is_isolated(
     freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A bundle read error is retried per value; the bad value is skipped from then on."""
-    await _setup(hass, mock_config_entry)
+    """A bundle read error is retried per value; a value never read is skipped from then on."""
     bad = 35000900000  # DHW setpoint
 
     def read(system: Any, bundle: int, ids: list[int], first: bool = False) -> list[Value]:
@@ -253,9 +252,7 @@ async def test_unreadable_value_is_isolated(
         return [Value(i, "1", 1) for i in ids]
 
     mock_client.get_values.side_effect = read
-    freezer.tick(timedelta(seconds=120))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await _setup(hass, mock_config_entry)
 
     coordinator = mock_config_entry.runtime_data.coordinators[1234]
     assert coordinator.unreadable == {bad}
@@ -268,6 +265,94 @@ async def test_unreadable_value_is_isolated(
     await hass.async_block_till_done()
     assert mock_client.get_values.call_args_list
     assert all(bad not in call.args[2] for call in mock_client.get_values.call_args_list)
+
+
+def _read_error(system: Any, bundle: int, ids: list[int], first: bool = False) -> list[Value]:
+    raise ParameterReadError("internal msg: ReadParameterValues error")
+
+
+async def test_read_error_on_values_read_before_marks_none(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Gateway or portal trouble: the poll fails after one probe and polling resumes."""
+    await _setup(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.coordinators[1234]
+    healthy = mock_client.get_values.side_effect
+    mock_client.get_values.side_effect = _read_error
+    mock_client.get_values.reset_mock()
+    freezer.tick(timedelta(seconds=120))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert not coordinator.last_update_success
+    assert coordinator.unreadable == set()
+    # The bundle, then one value the last poll could read; not one request per value.
+    assert mock_client.get_values.call_count == 2
+
+    mock_client.get_values.side_effect = healthy
+    mock_client.get_values.reset_mock()
+    freezer.tick(coordinator.update_interval)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert len(mock_client.get_values.call_args.args[2]) > 40
+
+
+async def test_read_errors_on_every_value_mark_none(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """No value was ever read and none can be: nothing is skipped, the poll backs off."""
+    healthy = mock_client.get_values.side_effect
+    mock_client.get_values.side_effect = _read_error
+    await _setup(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.coordinators[1234]
+    assert not coordinator.last_update_success
+    assert coordinator.unreadable == set()
+    assert coordinator.backoff_steps == 1
+
+    mock_client.get_values.side_effect = healthy
+    mock_client.get_values.reset_mock()
+    freezer.tick(coordinator.update_interval)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert len(mock_client.get_values.call_args.args[2]) > 40
+
+
+async def test_value_turned_unreadable_is_skipped_after_the_daily_refresh(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A value that was readable fails the poll; the daily refresh lets it be isolated."""
+    await _setup(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data.coordinators[1234]
+    bad = 35000900000  # DHW setpoint
+
+    def read(system: Any, bundle: int, ids: list[int], first: bool = False) -> list[Value]:
+        if bad in ids:
+            raise ParameterReadError("internal msg: ReadParameterValues error")
+        return [Value(i, "1", 1) for i in ids]
+
+    mock_client.get_values.side_effect = read
+    freezer.tick(timedelta(seconds=120))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert not coordinator.last_update_success
+    assert coordinator.unreadable == set()
+
+    freezer.tick(DESCRIPTION_MAX_AGE + timedelta(seconds=130))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert coordinator.unreadable == {bad}
 
 
 async def test_every_poll_activates_the_bundle(

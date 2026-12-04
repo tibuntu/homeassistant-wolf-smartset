@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The "Unreadable parameters" bullet is amended by [ADR-Polling-021](ADR-Polling-021-read-errors-that-are-not-about-a-value.md): a value that was read before is never skipped, and a poll without any value skips none.
 
 ## Date
 

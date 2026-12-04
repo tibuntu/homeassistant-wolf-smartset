@@ -1,4 +1,4 @@
-"""One DataUpdateCoordinator per SmartSet system (ADR-Polling-003)."""
+"""One DataUpdateCoordinator per SmartSet system (ADR-Polling-003, -021)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -195,9 +195,10 @@ class WolfSystemCoordinator(DataUpdateCoordinator[WolfData]):
 
         data = dict(self.data or {})
         polled: set[int] = set()
+        failed: set[int] = set()
         received = False
         for bundle_id, value_ids in bundles.items():
-            for value in await self._read_bundle(bundle_id, sorted(value_ids)):
+            for value in await self._read_bundle(bundle_id, sorted(value_ids), failed):
                 received = True
                 if value.state == STATE_OK and value.value is not None:
                     data[value.value_id] = value.value
@@ -205,32 +206,46 @@ class WolfSystemCoordinator(DataUpdateCoordinator[WolfData]):
                 elif value.state in (STATE_TIMEOUT, STATE_ERROR):
                     data[value.value_id] = None
         if bundles and not received:
-            # ioBroker saw throttling as empty answers rather than errors.
-            raise TooManyRequests("all value requests returned empty")
+            # ioBroker saw throttling as empty answers rather than errors. Read errors on
+            # every value are not about a value either: none is skipped (ADR-Polling-021).
+            raise TooManyRequests("no value request returned a value")
+        for value_id in sorted(failed):
+            LOGGER.warning("Value %s cannot be read and is skipped from now on", value_id)
+        self.unreadable |= failed
         self.polled = polled
         return data
 
-    async def _read_bundle(self, bundle_id: int, value_ids: list[int]) -> list[Value]:
+    async def _read_bundle(
+        self, bundle_id: int, value_ids: list[int], failed: set[int]
+    ) -> list[Value]:
+        """Read one bundle; values that fail alone and were never read are added to `failed`."""
         try:
             # Every read re-activates the bundle: after a restart the gateway sometimes
             # answers later reads with the values of the activating read (~70 min).
-            values = await self.client.get_values(self.system, bundle_id, value_ids, first=True)
+            return await self.client.get_values(self.system, bundle_id, value_ids, first=True)
         except ParameterReadError:
             if len(value_ids) == 1:
-                LOGGER.warning("Value %s cannot be read and is skipped from now on", value_ids[0])
-                self.unreadable.add(value_ids[0])
+                if value_ids[0] in self.polled:
+                    # Readable a poll ago: the error is not about this value, so the poll
+                    # fails instead of freezing the value (ADR-Polling-021).
+                    raise
+                failed.add(value_ids[0])
                 return []
-            isolated: list[Value] = []
-            for value_id in value_ids:
-                isolated += await self._read_bundle(bundle_id, [value_id])
-            return isolated
-        return values
+        # One read per value finds the ones behind the error. Values the last poll read go
+        # first, so gateway or portal trouble ends the poll after a single extra request.
+        isolated: list[Value] = []
+        for value_id in sorted(value_ids, key=lambda i: i not in self.polled):
+            isolated += await self._read_bundle(bundle_id, [value_id], failed)
+        return isolated
 
     async def _refresh_description(self) -> None:
         """Daily reload; a changed parameter set reloads the config entry."""
         raw = await self.client.get_description(self.system)
         new = parse_description(raw)
         self._description_loaded = dt_util.utcnow()
+        # Once a day a value that stopped being readable may be isolated and skipped; until
+        # then it fails the poll (ADR-Polling-021).
+        self.polled = set()
 
         def shape(description: Description) -> set:
             return {
