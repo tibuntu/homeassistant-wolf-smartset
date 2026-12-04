@@ -210,7 +210,7 @@ class WolfSmartsetConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     @override
     def async_get_options_flow(config_entry: ConfigEntry) -> WolfSmartsetOptionsFlow:
-        """Poll interval option."""
+        """Poll interval, dry run and write rate limit."""
         return WolfSmartsetOptionsFlow()
 
 
