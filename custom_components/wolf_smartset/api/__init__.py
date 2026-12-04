@@ -391,6 +391,26 @@ class WolfClient:
             now = time.monotonic()
             if self._token is None or now >= self._token_expires:
                 await self._login_with_backoff(now)
+            if (
+                self._session_id is not None
+                and now - self._session_refreshed >= SESSION_REFRESH_SECONDS
+            ):
+                try:
+                    await self._call("POST", "UpdateSession", json={"SessionId": self._session_id})
+                except TooManyRequests:
+                    # The portal sometimes answers the keep-alive with 429 while the
+                    # actual request still works; that alone is no reason to back off.
+                    pass
+                except (_InvalidSession, _Unauthorized, ApiError) as err:
+                    # The session is gone: ErrorCode 1 in the portal JavaScript, HTTP 400
+                    # or 401 seen by ioBroker (docs/discovery.md, 5.3). Open a new one
+                    # below; keeping it would fail every request until the token expires.
+                    # A token that is really rejected fails CreateSession2 with 401 too,
+                    # and only then the caller logs in.
+                    if isinstance(err, ApiError) and err.code != 400:
+                        raise
+                    self._session_id = None
+                self._session_refreshed = now
             if self._session_id is None:
                 data = await self._call(
                     "POST",
@@ -399,22 +419,20 @@ class WolfClient:
                 )
                 self._session_id = int(data["BrowserSessionId"])
                 self._session_refreshed = now
-            elif now - self._session_refreshed >= SESSION_REFRESH_SECONDS:
-                # The portal sometimes answers the keep-alive with 429 while the
-                # actual request still works; that alone is no reason to back off.
-                with contextlib.suppress(TooManyRequests):
-                    await self._call("POST", "UpdateSession", json={"SessionId": self._session_id})
-                self._session_refreshed = now
 
     async def _request(
         self, method: str, path: str, *, json: Any = None, params: Any = None
     ) -> Any:
-        """Read request: one transparent retry after token or session loss."""
+        """Read request: one transparent retry after token or session loss.
+
+        Session setup is part of the attempt: a token the keep-alive or CreateSession2
+        rejects is dropped like one the request itself rejects.
+        """
         for attempt in range(2):
-            await self._ensure_session()
-            if isinstance(json, dict):
-                json["SessionId"] = self._session_id
             try:
+                await self._ensure_session()
+                if isinstance(json, dict):
+                    json["SessionId"] = self._session_id
                 return await self._call(method, path, json=json, params=params)
             except _Unauthorized:
                 if attempt:
@@ -504,15 +522,16 @@ class WolfClient:
         A repeated request after a timeout or 5xx could write the EEPROM twice,
         so every failure is raised to the caller (ADR-Writes-013).
         """
-        await self._ensure_session()
         payload = {
             "WriteParameterValues": [{"ValueId": value_id, "Value": value, "ParameterName": name}],
             "SystemId": system.id,
             "GatewayId": system.gateway_id,
             "BundleId": bundle_id,
-            "SessionId": self._session_id,
         }
         try:
+            # A token rejected during session setup is dropped too; nothing was written yet.
+            await self._ensure_session()
+            payload["SessionId"] = self._session_id
             return await self._call("POST", "WriteParameterValues", json=payload)
         except _Unauthorized:
             self._token = None
