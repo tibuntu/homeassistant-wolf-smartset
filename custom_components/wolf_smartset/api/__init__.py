@@ -502,7 +502,7 @@ class WolfClient:
         """Write one value like the web portal does. Never retried.
 
         A repeated request after a timeout or 5xx could write the EEPROM twice,
-        so every failure is raised to the caller (ADR-Writes-012).
+        so every failure is raised to the caller (ADR-Writes-013).
         """
         await self._ensure_session()
         payload = {

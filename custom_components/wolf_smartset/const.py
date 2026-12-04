@@ -15,7 +15,7 @@ CONF_MAX_WRITES_PER_HOUR = "max_writes_per_hour"
 DEFAULT_SCAN_INTERVAL = 120  # seconds, ADR-Polling-003
 MIN_SCAN_INTERVAL = 60  # MaxSystemBusSamplingRateSec of the portal
 DEFAULT_DRY_RUN = True  # nothing is written until the user switches this off
-DEFAULT_MAX_WRITES_PER_HOUR = 20  # ADR-Writes-012
+DEFAULT_MAX_WRITES_PER_HOUR = 20  # ADR-Writes-013
 MAX_BACKOFF = timedelta(hours=1)
 BACKOFF_ISSUE_STEPS = 3
 DESCRIPTION_MAX_AGE = timedelta(days=1)

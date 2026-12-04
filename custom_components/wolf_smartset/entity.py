@@ -94,7 +94,7 @@ class WolfEntity(CoordinatorEntity[WolfSystemCoordinator]):
         return None if raw is None or raw.strip() in _EMPTY else raw
 
     async def _async_write(self, target: str) -> None:
-        """Every entity write goes through the pipeline (ADR-Writes-012)."""
+        """Every entity write goes through the pipeline (ADR-Writes-013)."""
         writer = self.coordinator.config_entry.runtime_data.writer
         await writer.async_write(
             self.coordinator, self.parameter, target, source="entity", entity=self

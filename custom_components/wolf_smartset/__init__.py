@@ -79,7 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WolfConfigEntry) -> bool
     writer = WriteManager(hass, entry)
     await writer.async_load()
     for coordinator in coordinators.values():
-        # After each poll: confirm written values or correct them (ADR-Writes-012).
+        # After each poll: confirm written values or correct them (ADR-Writes-013).
         entry.async_on_unload(
             coordinator.async_add_listener(partial(writer.async_check_pending, coordinator))
         )
