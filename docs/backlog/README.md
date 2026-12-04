@@ -8,7 +8,7 @@ One brief per finding of the feature research of 2026-11-20 (integration 0.6.1, 
 | 13 | [Two-speed polling](13-parked-two-speed-polling.md) | parked | |
 | 14 | [water_heater entity](14-parked-water-heater-entity.md) | parked | |
 
-An orchestrating agent starts from [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Suggested order: 01, 02, 03, then 04. Parked briefs record why an idea was set aside and what would reopen it; implement one only when its "Revisit when" condition holds.
+Parked briefs record why an idea was set aside and what would reopen it; implement one only when its "Revisit when" condition holds.
 
 ## Evidence labels
 
