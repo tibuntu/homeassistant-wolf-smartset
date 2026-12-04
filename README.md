@@ -1,10 +1,10 @@
 # Wolf SmartSet (read/write) for Home Assistant
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Community-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/tibuntu/homeassistant-wolf-smartset)](https://github.com/tibuntu/homeassistant-wolf-smartset/releases/latest)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tibuntu&repository=homeassistant-wolf-smartset&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tibuntu&repository=homeassistant-wolf-smartset&category=integration)
 
 Custom integration for Wolf heating systems connected to the Wolf SmartSet cloud. It uses the same unofficial interface as the SmartSet portal and app. It reads every parameter of the system and can write settings such as the DHW setpoint, the operating mode or "1x Warmwasser". Writing is off until you switch off the dry run.
 
@@ -12,10 +12,21 @@ Wolf does not support third-party access. Design decisions are recorded in [`doc
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended, Home Assistant 2026.11 and newer)
+
+HACS is built into Home Assistant as the [Marketplace](https://www.home-assistant.io/integrations/marketplace/) since 2026.11; there is nothing to install first.
+
+1. Open Settings › Marketplace, or use the button above.
+2. Search for "Wolf SmartSet (read/write)" and select *Install*. The setup flow starts right away, no restart needed.
+
+Updates show up in the Marketplace; after an update, restart Home Assistant (a repair offers to do it).
+
+Upgrading from HACS: the installed integration carries over to the Marketplace on the first start after the upgrade.
+
+### HACS (Home Assistant 2026.10 and older)
 
 1. Make sure [HACS](https://hacs.xyz/) is installed.
-2. Search for "Wolf SmartSet (read/write)" in HACS and download it, or use the button above.
+2. Search for "Wolf SmartSet (read/write)" in HACS and download it.
 3. Restart Home Assistant.
 
 ### Manual installation
@@ -286,7 +297,7 @@ The blueprint turns on "1x Warmwasser" (`one_time_dhw_charge`) once per PV surpl
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Ftibuntu%2Fhomeassistant-wolf-smartset%2Fmain%2Fblueprints%2Fautomation%2Fwolf_smartset%2Fdhw_charge_on_pv_surplus.yaml)
 
-HACS installs only the integration, so import the blueprint with the badge. The automation starts when the surplus has stayed above the threshold for the hold time (one start per crossing) and then checks the conditions below. Inputs:
+The Marketplace (or HACS) installs only the integration, so import the blueprint with the badge. The automation starts when the surplus has stayed above the threshold for the hold time (one start per crossing) and then checks the conditions below. Inputs:
 
 | Input | Default | Meaning |
 |---|---|---|
