@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.3](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.2...v0.8.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* do not skip values over read errors that are not about a value ([13e3eb6](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/13e3eb6be21410c4304f280241f4c28e0b8c5f1b))
+* release the portal session when setup fails after the first refresh ([9a5def0](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/9a5def0659950d025e05dc270a758763a8bc9236))
+* replace a portal session the keep-alive finds gone ([6996b65](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/6996b658a57ae100e7f6c2b1c23e75434ac362f8))
+* **tests:** disable respx pytest plugin to keep httpx import order stable ([9c03bdf](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/9c03bdf796c051b676288995ecd648ea29967986))
+
 ## [0.8.2](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.1...v0.8.2) (2026-11-23)
 
 
