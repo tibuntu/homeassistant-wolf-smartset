@@ -91,7 +91,7 @@ class FakePortal:
             return httpx.Response(200, json=body)
         path = url.removeprefix(f"{API_URL}/").split("?")[0]
         self.calls.append(path)
-        if path == "CreateSession2":
+        if path == "CreateSession2" and path not in self.api:
             return httpx.Response(200, json={"BrowserSessionId": 42})
         return self.api[path](request)
 
@@ -387,6 +387,90 @@ async def test_write_with_lost_session_is_not_retried(
     assert portal.calls.count("WriteParameterValues") == 1
     await client.get_systems()
     assert portal.calls.count("CreateSession2") == 2
+
+
+@pytest.mark.parametrize(
+    "gone",
+    [
+        httpx.Response(200, json={"ErrorCode": 1, "Message": "x"}),
+        httpx.Response(400, json={}),
+        httpx.Response(401),
+    ],
+    ids=["ErrorCode 1", "HTTP 400", "HTTP 401"],
+)
+async def test_session_gone_at_keep_alive_is_replaced(
+    client: WolfClient, portal: FakePortal, gone: httpx.Response
+) -> None:
+    """A keep-alive that reports the session gone opens a new one, without a login."""
+    portal.api["GetSystemList"] = lambda r: httpx.Response(200, json=[])
+    portal.api["UpdateSession"] = lambda r: gone
+    await client.get_systems()
+    client._session_refreshed -= 61
+    assert await client.get_systems() == []
+    assert portal.calls.count("CreateSession2") == 2
+    assert portal.logins == 1
+
+
+def _reject_token_once(portal: FakePortal) -> None:
+    """The next CreateSession2 answers 401, the one after it works."""
+    answers = iter([httpx.Response(401), httpx.Response(200, json={"BrowserSessionId": 43})])
+    portal.api["CreateSession2"] = lambda r: next(answers)
+
+
+async def test_token_rejected_at_keep_alive_logs_in_once(
+    client: WolfClient, portal: FakePortal
+) -> None:
+    """HTTP 401 for the keep-alive and for the new session: the token is gone, one login."""
+    portal.api["GetSystemList"] = lambda r: httpx.Response(200, json=[])
+    portal.api["UpdateSession"] = lambda r: httpx.Response(401)
+    await client.get_systems()
+    client._session_refreshed -= 61
+    _reject_token_once(portal)
+    assert await client.get_systems() == []
+    assert portal.logins == 2
+
+
+async def test_keep_alive_server_error_keeps_the_session(
+    client: WolfClient, portal: FakePortal
+) -> None:
+    """A 5xx says nothing about the session: the read fails, the session stays."""
+    portal.api["GetSystemList"] = lambda r: httpx.Response(200, json=[])
+    portal.api["UpdateSession"] = lambda r: httpx.Response(500)
+    await client.get_systems()
+    client._session_refreshed -= 61
+    with pytest.raises(ApiError):
+        await client.get_systems()
+    assert portal.calls.count("CreateSession2") == 1
+
+
+async def test_write_goes_out_once_on_the_replaced_session(
+    client: WolfClient, portal: FakePortal
+) -> None:
+    """The keep-alive before a write finds the session gone: new session, one write."""
+    portal.api["GetSystemList"] = lambda r: httpx.Response(200, json=[])
+    portal.api["UpdateSession"] = lambda r: httpx.Response(200, json={"ErrorCode": 1})
+    portal.api["WriteParameterValues"] = lambda r: httpx.Response(200, json={"Dummy": 0})
+    await client.get_systems()
+    client._session_refreshed -= 61
+    assert await client.write_value(SYSTEM, 1000, 22004200000, "1", "1x Warmwasser") == {"Dummy": 0}
+    assert portal.calls.count("CreateSession2") == 2
+    assert portal.calls.count("WriteParameterValues") == 1
+
+
+async def test_write_with_rejected_token_at_keep_alive_is_not_sent(
+    client: WolfClient, portal: FakePortal
+) -> None:
+    """The token is rejected before a write: nothing is written, the next read logs in."""
+    portal.api["GetSystemList"] = lambda r: httpx.Response(200, json=[])
+    portal.api["UpdateSession"] = lambda r: httpx.Response(401)
+    await client.get_systems()
+    client._session_refreshed -= 61
+    _reject_token_once(portal)
+    with pytest.raises(ApiError):
+        await client.write_value(SYSTEM, 1000, 22004200000, "1", "1x Warmwasser")
+    assert "WriteParameterValues" not in portal.calls
+    await client.get_systems()
+    assert portal.logins == 2
 
 
 async def test_write_value_non_json_body(client: WolfClient, portal: FakePortal) -> None:
