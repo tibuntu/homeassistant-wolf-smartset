@@ -23,7 +23,7 @@ Updates show up in the Marketplace; after an update, restart Home Assistant (a r
 
 Upgrading from HACS: the installed integration carries over to the Marketplace on the first start after the upgrade.
 
-### HACS (Home Assistant 2026.10 and older)
+### HACS (Home Assistant 2026.10)
 
 1. Make sure [HACS](https://hacs.xyz/) is installed.
 2. Search for "Wolf SmartSet (read/write)" in HACS and download it.
