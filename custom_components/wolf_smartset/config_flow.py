@@ -215,7 +215,7 @@ class WolfSmartsetConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WolfSmartsetOptionsFlow(OptionsFlowWithReload):
-    """Poll interval (ADR-Polling-003), dry run and write rate limit (ADR-Writes-012)."""
+    """Poll interval (ADR-Polling-003), dry run and write rate limit (ADR-Writes-013)."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the options form."""

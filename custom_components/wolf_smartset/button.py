@@ -1,4 +1,4 @@
-"""Undo button for the latest change (ADR-Writes-012)."""
+"""Undo button for the latest change (ADR-Writes-013)."""
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory

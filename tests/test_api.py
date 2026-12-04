@@ -227,7 +227,7 @@ async def test_write_value_payload(client: WolfClient, portal: FakePortal) -> No
 async def test_write_value_is_never_retried(
     client: WolfClient, portal: FakePortal, status: int
 ) -> None:
-    """A failed write is reported, not repeated (EEPROM, ADR-Writes-012)."""
+    """A failed write is reported, not repeated (EEPROM, ADR-Writes-013)."""
     portal.api["WriteParameterValues"] = lambda r: httpx.Response(status, json={})
     with pytest.raises(ApiError):
         await client.write_value(SYSTEM, 1000, 22004200000, "1", "1x Warmwasser")
