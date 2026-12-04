@@ -28,6 +28,7 @@ from pathlib import Path
 import sys
 from typing import Any
 
+import homeassistant  # noqa: F401  # aliases httpx to httpx2 on import; refuses if httpx is loaded
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
