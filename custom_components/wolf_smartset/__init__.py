@@ -16,6 +16,7 @@ from homeassistant.helpers import (
     entity_registry as er,
     issue_registry as ir,
 )
+import httpx
 
 from .api import System, WolfClient
 from .const import CONF_SYSTEMS, DOMAIN, LOGGER
@@ -52,16 +53,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: WolfConfigEntry) -> bool
         entry.data[CONF_PASSWORD],
         on_login_backoff=await async_login_backoff_hook(hass, username),
     )
-    coordinators: dict[int, WolfSystemCoordinator] = {}
     try:
-        for stored in entry.data[CONF_SYSTEMS]:
-            coordinator = WolfSystemCoordinator(hass, entry, client, System(**stored))
-            await coordinator.async_config_entry_first_refresh()
-            coordinators[coordinator.system.id] = coordinator
+        await _async_setup(hass, entry, http, client)
     except Exception:
+        # Wherever setup fails: a session left open freezes the values of the next start.
         await client.close()
         await http.aclose()
         raise
+    # ponytail: HA 2026.11 wants None here and in async_unload_entry, but 2026.10
+    # (hacs.json minimum) fails setup on None; 2026.11.3 ignores a bool from custom
+    # integrations. Switch both to None when the minimum reaches 2026.11.
+    return True
+
+
+async def _async_setup(
+    hass: HomeAssistant, entry: WolfConfigEntry, http: httpx.AsyncClient, client: WolfClient
+) -> None:
+    coordinators: dict[int, WolfSystemCoordinator] = {}
+    for stored in entry.data[CONF_SYSTEMS]:
+        coordinator = WolfSystemCoordinator(hass, entry, client, System(**stored))
+        await coordinator.async_config_entry_first_refresh()
+        coordinators[coordinator.system.id] = coordinator
 
     device_registry = dr.async_get(hass)
     for coordinator in coordinators.values():
@@ -102,10 +114,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: WolfConfigEntry) -> bool
     # parameters now instead of waiting a full interval with unknown states.
     for coordinator in coordinators.values():
         await coordinator.async_refresh()
-    # ponytail: HA 2026.11 wants None here and below, but 2026.10 (hacs.json minimum)
-    # fails setup on None; 2026.11.3 ignores a bool from custom integrations. Switch
-    # both to None when the minimum reaches 2026.11.
-    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WolfConfigEntry) -> bool:

@@ -169,6 +169,18 @@ async def test_unload_closes_session(
     mock_client.close.assert_awaited_once()
 
 
+async def test_late_setup_failure_closes_session(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A failure after the first refresh must not leave the portal session open."""
+    with patch(
+        "custom_components.wolf_smartset.WriteManager.async_load", side_effect=OSError("disk")
+    ):
+        await _setup(hass, mock_config_entry)
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    mock_client.close.assert_awaited_once()
+
+
 async def test_stop_closes_session(
     hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
 ) -> None:
