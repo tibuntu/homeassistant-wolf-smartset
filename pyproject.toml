@@ -9,7 +9,7 @@ license = "Apache-2.0"
 [dependency-groups]
 dev = [
     # Pins homeassistant, pytest and pytest-asyncio
-    "pytest-homeassistant==2026.11.3",
+    "pytest-homeassistant==2026.12.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
     "mypy==2.4.1",
