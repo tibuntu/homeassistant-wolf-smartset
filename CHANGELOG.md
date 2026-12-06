@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.4](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.3...v0.8.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* stop unpacking DeviceInfo when registering system devices ([74a2041](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/74a204127d8c24edb1f50bf25091b2883274554f))
+
 ## [0.8.3](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.2...v0.8.3) (2026-12-04)
 
 
