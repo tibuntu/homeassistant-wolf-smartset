@@ -16,15 +16,24 @@ from .model import Kind, Parameter
 _EMPTY = {"", "-", "--", "---", "----"}
 
 
+def system_device_fields(coordinator: WolfSystemCoordinator) -> dict[str, Any]:
+    """Fields of the SmartSet system device, as device registry keyword arguments.
+
+    A plain dict, not a DeviceInfo: Home Assistant 2026.12 made DeviceInfo a
+    dataclass and deprecated unpacking it, while 2026.10 lacks its as_dict().
+    """
+    return {
+        "identifiers": {(DOMAIN, str(coordinator.system.id))},
+        "name": coordinator.system.name,
+        "manufacturer": MANUFACTURER,
+        "model": "SmartSet system",
+        "configuration_url": "https://www.wolf-smartset.com/",
+    }
+
+
 def system_device_info(coordinator: WolfSystemCoordinator) -> DeviceInfo:
     """Device for the SmartSet system itself (gateway level)."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, str(coordinator.system.id))},
-        name=coordinator.system.name,
-        manufacturer=MANUFACTURER,
-        model="SmartSet system",
-        configuration_url="https://www.wolf-smartset.com/",
-    )
+    return DeviceInfo(**system_device_fields(coordinator))
 
 
 def current_faults(data: dict[str, Any] | None) -> list[dict[str, Any]]:

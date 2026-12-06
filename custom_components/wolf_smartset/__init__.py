@@ -28,7 +28,7 @@ from .coordinator import (
     async_login_backoff_hook,
     create_http_client,
 )
-from .entity import system_device_info
+from .entity import system_device_fields
 from .model import PLATFORMS as MODEL_PLATFORMS
 from .write import WriteManager
 
@@ -78,7 +78,7 @@ async def _async_setup(
     device_registry = dr.async_get(hass)
     for coordinator in coordinators.values():
         device_registry.async_get_or_create(
-            config_entry_id=entry.entry_id, **system_device_info(coordinator)
+            config_entry_id=entry.entry_id, **system_device_fields(coordinator)
         )
     # Systems dropped by the reconfigure flow: remove their devices (and with them
     # their entities). Identifiers are "<system id>" or "<system id>_<device>".
