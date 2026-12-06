@@ -10,7 +10,11 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import RELOAD_AFTER_UPDATE_DELAY, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    entity_registry as er,
+    label_registry as lr,
+)
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.wolf_smartset.api import System
@@ -73,9 +77,10 @@ async def test_enabled_stale_entry_enables_its_sibling(
     Enabling makes HA reload the entry once; the reload finds nothing left to do.
     """
     mock_config_entry.add_to_hass(hass)
+    cellar = ar.async_get(hass).async_create("Cellar").id
     stale = _seed(hass, mock_config_entry, "number", SPARFAKTOR)
     er.async_get(hass).async_update_entity(
-        stale.entity_id, name="Savings", icon="mdi:leaf", area_id="cellar"
+        stale.entity_id, name="Savings", icon="mdi:leaf", area_id=cellar
     )
     _seed(hass, mock_config_entry, "sensor", SPARFAKTOR, Disabler.INTEGRATION)
     await _setup(hass, mock_config_entry)
@@ -84,7 +89,7 @@ async def test_enabled_stale_entry_enables_its_sibling(
     sensor = _get(hass, "sensor", SPARFAKTOR)
     assert sensor
     assert sensor.disabled_by is None
-    assert (sensor.name, sensor.icon, sensor.area_id) == ("Savings", "mdi:leaf", "cellar")
+    assert (sensor.name, sensor.icon, sensor.area_id) == ("Savings", "mdi:leaf", cellar)
 
     loads = mock_client.get_description.call_count
     for _ in range(2):
@@ -103,13 +108,14 @@ async def test_customisation_moves_where_the_sibling_has_none(
 ) -> None:
     """Labels, aliases and a user hide move; the sibling's own name wins."""
     mock_config_entry.add_to_hass(hass)
+    heating = lr.async_get(hass).async_create("heating").label_id
     registry = er.async_get(hass)
     stale = _seed(hass, mock_config_entry, "number", SPARFAKTOR)
     registry.async_update_entity(
         stale.entity_id,
         name="Old",
         icon="mdi:leaf",
-        labels={"heating"},
+        labels={heating},
         aliases=["savings factor"],
         hidden_by=er.RegistryEntryHider.USER,
     )
@@ -119,7 +125,7 @@ async def test_customisation_moves_where_the_sibling_has_none(
 
     sensor = _get(hass, "sensor", SPARFAKTOR)
     assert sensor
-    assert (sensor.name, sensor.icon, sensor.labels) == ("New", "mdi:leaf", {"heating"})
+    assert (sensor.name, sensor.icon, sensor.labels) == ("New", "mdi:leaf", {heating})
     assert sensor.aliases == ["savings factor"]
     assert sensor.hidden_by is er.RegistryEntryHider.USER
 
