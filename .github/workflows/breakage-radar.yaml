@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Static scan for Home Assistant APIs scheduled for removal. Fails on
       # removals already due or due within 90 days; later ones only annotate.
-      - uses: Booyaka101/hass-breakage-radar@ebe1d3ba247f647ab827d003b0b202ba40e518bb # v1.25.0
+      - uses: Booyaka101/hass-breakage-radar@60e60e53d1fbf409b7b16aa7c1f79d9cf6a5ea21 # v1.27.0
         with:
           fail-on: imminent
           python-version: ${{ env.PYTHON_VERSION }}
