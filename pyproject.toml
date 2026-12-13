@@ -11,7 +11,7 @@ dev = [
     # Pins homeassistant, pytest and pytest-asyncio
     "pytest-homeassistant==2026.12.1",
     "pytest-cov==7.1.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "mypy==2.4.1",
     "bandit[toml]==1.9.4",
     "pre-commit==4.7.0",
