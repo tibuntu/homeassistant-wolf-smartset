@@ -130,6 +130,22 @@ def test_translations_name_every_key_and_nothing_else(description: dict[str, Any
             assert de[platform][key]["name"] == parameters[parameter_id].label
 
 
+def test_readme_tables_list_every_key(description: dict[str, Any]) -> None:
+    """The key table in the English and the German README is the complete table."""
+    parameters = parse_description(description).parameters
+    expected = {
+        (key, parameters[parameter_id].label, platform, str(parameter_id))
+        for platform, table in TRANSLATION_KEYS.items()
+        for parameter_id, key in table.items()
+    }
+    row = re.compile(r"^\| `([^`]+)` \| (.+?) \| (\w+) \| .+? \| (\d+) \|$", re.MULTILINE)
+    for name in ("README.md", "README.de.md"):
+        text = (COMPONENT.parent.parent / name).read_text(encoding="utf-8")
+        rows = row.findall(text)
+        assert len(rows) == len(expected), name
+        assert set(rows) == expected, name
+
+
 def test_event_states_name_every_event_type() -> None:
     """Each event type has a translated state in all three files; German is not English."""
     names = {}

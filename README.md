@@ -1,5 +1,7 @@
 # Wolf SmartSet (read/write) for Home Assistant
 
+**English** · [Deutsch](README.de.md)
+
 [![Marketplace](https://img.shields.io/badge/Marketplace-Community-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/tibuntu/homeassistant-wolf-smartset)](https://github.com/tibuntu/homeassistant-wolf-smartset/releases/latest)
@@ -294,6 +296,8 @@ A card whose entity does not exist on your installation shows "Entity not found"
 ### Blueprint: hot water charge on PV surplus
 
 The blueprint turns on "1x Warmwasser" (`one_time_dhw_charge`) once per PV surplus episode. It never turns the switch off: the controller ends the charge itself, in the measurement after about 16 minutes ([discovery](docs/discovery.md), sections 14 and 15). The controller's weekly program stays the baseline; this is an exception on top of it.
+
+The blueprint comes with English texts (badge below) and with German ones ([German README](README.de.md#blueprint-warmwasserladung-bei-pv-überschuss)); both behave the same.
 
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Ftibuntu%2Fhomeassistant-wolf-smartset%2Fmain%2Fblueprints%2Fautomation%2Fwolf_smartset%2Fdhw_charge_on_pv_surplus.yaml)
 
