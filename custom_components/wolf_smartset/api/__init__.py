@@ -216,6 +216,18 @@ def _describe(response: httpx.Response) -> str:
     return f"HTTP {response.status_code}, {response.url.host}{response.url.path}, {title}"
 
 
+def _form_errors(html: str) -> str:
+    """The portal's validation messages on a re-shown form; never input values."""
+    # ponytail: regex over the ASP.NET validation classes, a parser if the markup changes
+    blocks = re.findall(
+        r'class="[^"]*(?:validation-summary-errors|field-validation-error)[^"]*"[^>]*>(.*?)</(?:div|span)>',
+        html,
+        re.I | re.S,
+    )
+    text = " ".join(" ".join(re.sub(r"<[^>]+>", " ", b).split()) for b in blocks)
+    return text[:200]
+
+
 class WolfClient:
     """One login and one portal session per account, shared by all systems."""
 
@@ -289,7 +301,8 @@ class WolfClient:
                 code = _authorization_code(result)
                 if code is None:
                     if extract_verification_token(result.text) is not None:
-                        raise AuthError("login form shown again")
+                        errors = _form_errors(result.text) or "no message"
+                        raise AuthError(f"login form shown again ({_describe(result)}; {errors})")
                     raise PortalUnavailable(f"no authorization code ({_describe(result)})")
             if result.url.params.get("state") != state:
                 raise CannotConnect("state mismatch")
