@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.4...v0.9.0) (2026-12-17)
+
+
+### Features
+
+* **blueprint:** German version of the PV surplus hot water blueprint ([383ad81](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/383ad817e7e3be841276558aa3b4e9650f6a099a))
+
+
+### Bug Fixes
+
+* name the portal page and its message when the login form comes back ([d509d0a](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/d509d0a90f2adb997aee497f39cedda8703bc62e))
+
 ## [0.8.4](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.3...v0.8.4) (2026-12-06)
 
 
