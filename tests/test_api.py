@@ -75,7 +75,7 @@ class FakePortal:
             form = parse_qs(request.content.decode())
             assert form["__RequestVerificationToken"] == ["tok"]
             if form["Input.Password"] != [self.password]:
-                return httpx.Response(200, text=LOGIN_PAGE)
+                return httpx.Response(200, text=self.login_page)
             self.logins += 1
             return httpx.Response(
                 302, headers={"Location": f"{REDIRECT_URI}?code=c{self.logins}&state={self.state}"}
@@ -129,9 +129,15 @@ async def test_login_session_and_system_list(client: WolfClient, portal: FakePor
 
 async def test_wrong_password(portal: FakePortal) -> None:
     """The login form shown again means invalid credentials."""
+    portal.login_page = LOGIN_PAGE.replace(
+        "<form>",
+        '<form><div class="text-danger validation-summary-errors"><ul>'
+        "<li>Invalid login attempt.</li></ul></div>",
+    )
     async with httpx.AsyncClient(transport=httpx.MockTransport(portal)) as http:
-        with pytest.raises(AuthError):
+        with pytest.raises(AuthError, match=r"/Account/Login.*Invalid login attempt\.") as err:
             await WolfClient(http, "user", "wrong").get_systems()
+    assert "wrong" not in str(err.value)
 
 
 async def test_login_page_without_form(client: WolfClient, portal: FakePortal) -> None:
