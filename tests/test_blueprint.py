@@ -19,6 +19,9 @@ from pytest_homeassistant.common import (
 
 RELATIVE = Path("blueprints/automation/wolf_smartset/dhw_charge_on_pv_surplus.yaml")
 BLUEPRINT = Path(__file__).parent.parent / RELATIVE
+# The German version differs only in name, descriptions and source URL.
+BLUEPRINT_DE = BLUEPRINT.with_name("dhw_charge_on_pv_surplus_de.yaml")
+TEXT_FIELDS = ("name", "description")
 
 SURPLUS = "sensor.pv_surplus"
 DHW_TEMP = "sensor.dhw_temp"
@@ -34,9 +37,10 @@ INPUTS = {
 }
 
 
-def test_blueprint_schema() -> None:
+@pytest.mark.parametrize("path", [BLUEPRINT, BLUEPRINT_DE], ids=["en", "de"])
+def test_blueprint_schema(path: Path) -> None:
     """The file passes Home Assistant's blueprint schema and declares what the README lists."""
-    data = load_yaml(str(BLUEPRINT))
+    data = load_yaml(str(path))
     BLUEPRINT_SCHEMA(data)
     blueprint = Blueprint(data, expected_domain="automation", schema=BLUEPRINT_SCHEMA)
     assert set(blueprint.inputs) == set(INPUTS)
@@ -47,6 +51,27 @@ def test_blueprint_schema() -> None:
     assert switch_selector["domain"] == ["switch"]
     assert data["actions"][0]["action"] == "switch.turn_on"
     assert [c["condition"] for c in data["conditions"]] == ["numeric_state", "state", "template"]
+    assert data["blueprint"]["source_url"].endswith(path.name)
+
+
+def _without_texts(data: dict) -> dict:
+    meta = {k: v for k, v in data["blueprint"].items() if k not in (*TEXT_FIELDS, "source_url")}
+    meta["input"] = {
+        key: {k: v for k, v in spec.items() if k not in TEXT_FIELDS}
+        for key, spec in meta["input"].items()
+    }
+    return {**data, "blueprint": meta}
+
+
+def test_german_blueprint_matches_english() -> None:
+    """Apart from the texts, the German blueprint is the English one."""
+    english = load_yaml(str(BLUEPRINT))
+    german = load_yaml(str(BLUEPRINT_DE))
+    assert _without_texts(german) == _without_texts(english)
+    for key, spec in english["blueprint"]["input"].items():
+        assert set(spec) & set(TEXT_FIELDS) == set(german["blueprint"]["input"][key]) & set(
+            TEXT_FIELDS
+        ), key
 
 
 def _surplus_episode(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
