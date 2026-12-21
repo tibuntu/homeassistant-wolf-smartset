@@ -293,6 +293,17 @@ Ersetze die `*.wolf_*`-Entitäts-IDs durch die IDs deiner Entitäten (du findest
 
 Eine Karte, deren Entität es auf deiner Anlage nicht gibt, zeigt „Entität nicht gefunden“; lösche diese Karte. Die Kacheln für number, switch und select schreiben wie jeder andere Schreibvorgang ins EEPROM der Regelung ([Schreiben](#schreiben)).
 
+### Hydraulikschema-Karte
+
+Die [Heat Pump Hydraulic Card](https://github.com/sturmi77/heatpump-hydraulic-card) (ein eigenständiges Projekt) zeigt die Wärmepumpe als animiertes Hydraulikschema: PV-, Batterie- und Netzleistung, Umschaltventil, Warmwasserspeicher, Heizkreis und Räume. Ihr Preset `wolf` findet die Entitäten dieser Integration über den [Übersetzungsschlüssel](#übersetzungsschlüssel), Entitäts-IDs und Sprache spielen also keine Rolle. Installiere die Karte wie in ihrer README beschrieben und füge sie dann einem Dashboard hinzu:
+
+```yaml
+type: custom:heatpump-hydraulic-card
+preset: wolf
+```
+
+Lass `device:` leer. Das Preset braucht 0.3.0 oder neuer, die Störungsanzeige 0.8.1 oder neuer. Die [Wolf-Preset-Seite](https://github.com/sturmi77/heatpump-hydraulic-card/blob/main/docs/presets/wolf.md) der Karte listet die zugeordneten Entitäten und was nicht abgebildet ist (Pufferspeicher, ein zweiter Mischerkreis).
+
 ### Blueprint: Warmwasserladung bei PV-Überschuss
 
 Der Blueprint schaltet „1x Warmwasser“ (`one_time_dhw_charge`) einmal pro PV-Überschussphase ein. Er schaltet den Schalter nie aus: Die Regelung beendet die Ladung selbst, in der Messung nach etwa 16 Minuten ([Discovery](docs/discovery.md), Abschnitte 14 und 15). Das Wochenprogramm der Regelung bleibt die Grundlage; dies ist eine Ausnahme obendrauf.

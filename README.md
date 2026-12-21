@@ -293,6 +293,17 @@ Replace the `*.wolf_*` entity IDs with the IDs of your entities (find them by th
 
 A card whose entity does not exist on your installation shows "Entity not found"; delete that card. The number, switch and select tiles write to the controller's EEPROM like any other write ([Writing](#writing)).
 
+### Hydraulic schematic card
+
+The [Heat Pump Hydraulic Card](https://github.com/sturmi77/heatpump-hydraulic-card) (a separate project) draws the heat pump as an animated hydraulic schematic: PV, battery and grid power, diverter valve, hot water tank, heating circuit and rooms. Its `wolf` preset finds the entities of this integration by [translation key](#translation-keys), so entity IDs and the language do not matter. Install the card as described in its README, then add it to a dashboard:
+
+```yaml
+type: custom:heatpump-hydraulic-card
+preset: wolf
+```
+
+Leave `device:` unset. The preset needs 0.3.0 or newer, the fault display 0.8.1 or newer. The card's [Wolf preset page](https://github.com/sturmi77/heatpump-hydraulic-card/blob/main/docs/presets/wolf.md) lists the mapped entities and what is not mapped (buffer tank, a second mixer circuit).
+
 ### Blueprint: hot water charge on PV surplus
 
 The blueprint turns on "1x Warmwasser" (`one_time_dhw_charge`) once per PV surplus episode. It never turns the switch off: the controller ends the charge itself, in the measurement after about 16 minutes ([discovery](docs/discovery.md), sections 14 and 15). The controller's weekly program stays the baseline; this is an exception on top of it.
