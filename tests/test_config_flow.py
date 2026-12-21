@@ -83,6 +83,21 @@ async def test_errors_recover(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
+async def test_rejected_login_is_logged(
+    hass: HomeAssistant, mock_client: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The form says only "invalid"; the log carries the portal page and message."""
+    mock_client.get_systems.side_effect = AuthError(
+        "login form shown again (HTTP 200, www.wolf-smartset.com/Account/Terms, Terms; no message)"
+    )
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert "rejected the login: login form shown again" in caplog.text
+    assert "/Account/Terms" in caplog.text
+    assert USER_INPUT[CONF_PASSWORD] not in caplog.text
+
+
 async def test_password_too_long(hass: HomeAssistant, mock_client: MagicMock) -> None:
     """The portal truncates passwords longer than 30 characters."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
