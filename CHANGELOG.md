@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.9.0...v0.9.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* log why the portal rejected the login when adding or re-authenticating ([f3f4c86](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/f3f4c8678f2fd9996cc0bf2ebd10df0f8fbfbf81))
+
 ## [0.9.0](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.8.4...v0.9.0) (2026-12-17)
 
 
