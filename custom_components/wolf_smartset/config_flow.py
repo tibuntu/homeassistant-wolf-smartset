@@ -84,7 +84,9 @@ async def _validate(
         return None
     try:
         return await _fetch_systems(hass, username, password)
-    except AuthError:
+    except AuthError as err:
+        # The form only says "invalid"; the log names the portal page (a terms page, #112).
+        LOGGER.warning("Wolf SmartSet rejected the login: %s", err)
         errors["base"] = "invalid_auth"
     except TooManyRequests, PortalUnavailable, LoginFailed:
         errors["base"] = "portal_unavailable"
