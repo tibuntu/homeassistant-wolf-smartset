@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.9.1...v0.10.0) (2027-01-01)
+
+
+### Features
+
+* **blueprint:** add hot water charge to target temperature ([c2dbc58](https://github.com/tibuntu/homeassistant-wolf-smartset/commit/c2dbc585d035a87f70a0fd667db3b10ab43bd38e))
+
 ## [0.9.1](https://github.com/tibuntu/homeassistant-wolf-smartset/compare/v0.9.0...v0.9.1) (2026-12-21)
 
 
