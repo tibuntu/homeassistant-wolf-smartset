@@ -330,7 +330,7 @@ Die Automation löst aus, wenn der Überschuss die Schwelle überschreitet. Verh
 
 ### Blueprint: Warmwasserladung bis zur Zieltemperatur
 
-Die Regelung beendet „1x Warmwasser“ (`one_time_dhw_charge`) nach etwa einer Stunde, auch wenn die Solltemperatur nicht erreicht ist ([Messungen](docs/phase2-measurements.md)). Dieser Blueprint startet die Ladung erneut, bis der Speicher warm ist, zum Beispiel um einen kalten Speicher in einem Zug aufzuheizen. Du startest und stoppst ihn mit einem Schalter-Helfer. Warum das ein Blueprint ist und nicht Teil der Integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
+Die Regelung beendet „1x Warmwasser“ (`one_time_dhw_charge`) nach etwa einer Stunde, auch wenn die Solltemperatur nicht erreicht ist ([Messungen](docs/phase2-measurements.md#2026-12-22-to-2027-01-01--duration-of-1x-warmwasser-recorder-read-only)). Dieser Blueprint startet die Ladung erneut, bis der Speicher warm ist, zum Beispiel um einen kalten Speicher in einem Zug aufzuheizen. Du startest und stoppst ihn mit einem Schalter-Helfer. Warum das ein Blueprint ist und nicht Teil der Integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
 
 Den Blueprint gibt es mit deutschen Texten (Button unten) und mit englischen ([englische README](README.md#blueprint-hot-water-charge-to-target-temperature)); beide verhalten sich gleich.
 

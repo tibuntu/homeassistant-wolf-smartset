@@ -106,6 +106,25 @@ Consequences for automations:
 - Compare the tank with the setpoint minus a tolerance. On 31.12. the tank peaked at 47.9 °C with a setpoint of 48 °C, so a comparison with the exact setpoint would never have been true.
 - Do not use the diverter valve as the end signal. On 01.01. it switched to "Heizen" for about 8 minutes in the middle of a charge while the switch stayed on.
 
+## 2027-01-01 – First real run of the charge-to-target automation (recorder, read-only)
+
+Setup: the owner's automation, whose logic the blueprint `dhw_charge_to_target` follows ([ADR-Integration-022](adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md)). Setpoint 55 °C, tolerance 0.5 K, poll interval 120 s. A manual charge, written at 16:17:41, was turned off at 16:48:57; then the toggle was turned on. Because of this start the run is not part of the duration statistic above.
+
+| Time | Event |
+|---|---|
+| 16:49:17 | The automation writes `one_time_dhw_charge` = 1, tank 48.1 °C |
+| 16:51:09 | Poll: `dhw_status` "Standby" |
+| 16:53:09 | Poll: `dhw_status` "1x Warmwasser" again |
+| 16:55:09 | Write confirmed. The tank dips to 47.5 °C (16:57) before it rises |
+| 17:21:09 | One poll delivers 54.7 °C, `one_time_dhw_charge` = 0 and the valve on "Heizen". Result `reached`, notification sent, toggle off |
+| 17:27:09 | Tank peaks at 55.3 °C |
+
+Result: start, waiting, reaching the target, notification and toggle reset work on the real system. Not covered by this run: restarting after a charge that ended below the target, adopting a running charge, `switch.turn_off` by the automation, manual cancel, a fault, and resuming after a Home Assistant restart.
+
+Observation, not proven: the controller ended the charge itself 32 minutes after the automation's write, but about 60 minutes after `dhw_status` first showed the manual charge (16:21). A quick off and on may therefore not restart the controller's hour. The setpoint was also nearly reached, so this single run does not settle it.
+
+Consequence for automations: the end of a charge and the target temperature can arrive in the same poll. Check the target before starting another charge.
+
 ## Next measurements (HA test run)
 
 - Logins per day: not logged; only the diagnostics (`login_count`, `last_login`) have them. Availability from the recorder is the proxy (section above).

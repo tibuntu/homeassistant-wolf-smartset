@@ -330,7 +330,7 @@ The automation fires when the surplus crosses the threshold. If a condition bloc
 
 ### Blueprint: hot water charge to target temperature
 
-The controller ends "1x Warmwasser" (`one_time_dhw_charge`) after about one hour, even if the setpoint has not been reached ([measurements](docs/phase2-measurements.md)). This blueprint starts the charge again until the tank is warm, for example to heat a cold tank in one go. You start and stop it with a toggle helper. Why this is a blueprint and not part of the integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
+The controller ends "1x Warmwasser" (`one_time_dhw_charge`) after about one hour, even if the setpoint has not been reached ([measurements](docs/phase2-measurements.md#2026-12-22-to-2027-01-01--duration-of-1x-warmwasser-recorder-read-only)). This blueprint starts the charge again until the tank is warm, for example to heat a cold tank in one go. You start and stop it with a toggle helper. Why this is a blueprint and not part of the integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
 
 The blueprint comes with English texts (badge below) and with German ones ([German README](README.de.md#blueprint-warmwasserladung-bis-zur-zieltemperatur)); both behave the same.
 
