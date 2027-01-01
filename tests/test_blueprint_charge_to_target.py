@@ -239,6 +239,21 @@ async def test_running_charge_is_adopted(setup: Setup) -> None:
     assert rig.writes == ["turn_off"]
 
 
+@pytest.mark.parametrize("order", [(TANK, SWITCH), (SWITCH, TANK)], ids=["tank", "switch"])
+async def test_target_and_end_in_one_poll(setup: Setup, order: tuple[str, str]) -> None:
+    """The controller ends the charge in the poll that reaches the target: no further write."""
+    rig = await setup()
+    await rig.toggle("on")
+    await rig.minutes(30)
+    # Like a poll: the coordinator updates all entities before the automation runs.
+    for entity_id in order:
+        rig.set(entity_id, {TANK: "47.7", SWITCH: "off"}[entity_id])
+    await rig.settle()
+    rig.assert_finished("reached")
+    await rig.minutes(10)
+    assert rig.writes == ["turn_on"]
+
+
 async def test_warm_tank_writes_nothing(setup: Setup) -> None:
     """A tank at the target needs no charge."""
     rig = await setup()
