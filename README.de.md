@@ -328,6 +328,53 @@ Die Bedingungen sind: Warmwassertemperatur unter der Grenze, der Schalter ist au
 
 Die Automation löst aus, wenn der Überschuss die Schwelle überschreitet. Verhindert eine Bedingung den Lauf in diesem Moment (warmer Speicher, Sperrzeit, Schalter schon an), wartet sie auf das nächste Überschreiten. Überschusssensor und Schwelle müssen dieselbe Einheit haben (standardmäßig W); bei einem kW-Sensor stellst du die Schwelle in kW ein.
 
+### Blueprint: Warmwasserladung bis zur Zieltemperatur
+
+Die Regelung beendet „1x Warmwasser“ (`one_time_dhw_charge`) nach etwa einer Stunde, auch wenn die Solltemperatur nicht erreicht ist ([Messungen](docs/phase2-measurements.md)). Dieser Blueprint startet die Ladung erneut, bis der Speicher warm ist, zum Beispiel um einen kalten Speicher in einem Zug aufzuheizen. Du startest und stoppst ihn mit einem Schalter-Helfer. Warum das ein Blueprint ist und nicht Teil der Integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
+
+Den Blueprint gibt es mit deutschen Texten (Button unten) und mit englischen ([englische README](README.md#blueprint-hot-water-charge-to-target-temperature)); beide verhalten sich gleich.
+
+[![Blueprint importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Ftibuntu%2Fhomeassistant-wolf-smartset%2Fmain%2Fblueprints%2Fautomation%2Fwolf_smartset%2Fdhw_charge_to_target_de.yaml)
+
+1. Lege den Schalter-Helfer an: Einstellungen › Geräte & Dienste › Helfer › *Helfer erstellen* › *Schalter* (`input_boolean`). Nutze ihn nur für diese Automation.
+2. Importiere den Blueprint über den Button und erstelle daraus eine Automation.
+3. Schalte den Helfer ein, um einen Lauf zu starten.
+
+| Eingabe | Standard | Bedeutung |
+|---|---|---|
+| Schalter-Helfer | keiner | Ein startet einen Lauf, Aus stoppt ihn und beendet die Ladung. |
+| Schalter für einmalige Warmwasserladung | keiner | Der Schalter „1x Warmwasser“ (angeboten werden nur Schalter dieser Integration). |
+| Warmwassertemperatur | keiner | Temperatursensor des Speichers. |
+| Warmwasser-Solltemperatur | keiner | „Warmwassersolltemperatur eingestellt“ (`set_dhw_temperature`). Wird laufend gelesen, eine Änderung während eines Laufs zählt also. |
+| Störungssensor | keiner | Der Binärsensor *Störung* (`fault`) dieser Integration. Eine Störung beendet den Lauf. |
+| Toleranz | 0,5 K | Das Ziel gilt ab Solltemperatur minus diesem Wert als erreicht. Der Speicher kann knapp unter der Solltemperatur stehen bleiben, 0 wird also womöglich nie erreicht. |
+| Maximale Anzahl Ladungen | 3 | Nach so vielen Ladungen endet der Lauf ohne Erfolg. Eine Ladung, die beim Einschalten des Helfers schon läuft, zählt als erste. |
+| Aktionen am Ende eines Laufs | keine | Zum Beispiel eine Benachrichtigung. Sie laufen nicht, wenn du den Helfer selbst ausschaltest. |
+
+Ein Lauf endet, wenn das Ziel erreicht ist, nach der maximalen Anzahl Ladungen oder bei einer Störung. Er führt dann deine Aktionen aus und schaltet den Helfer aus, was auch eine noch laufende Ladung beendet. Die Aktionen haben 5 Minuten Zeit; danach geht der Helfer aus, auch wenn sie fehlgeschlagen sind oder noch laufen. Sie können diese Variablen nutzen:
+
+| Variable | Wert |
+|---|---|
+| `result` | `reached` (erreicht), `fault` (Störung) oder `not_reached` (nicht erreicht) |
+| `tank_temperature` | Speichertemperatur am Ende, `none` solange nicht verfügbar |
+| `target_temperature` | Solltemperatur minus Toleranz, `none` solange nicht verfügbar |
+
+```yaml
+- action: notify.notify
+  data:
+    message: "Warmwasser: {{ result }}, {{ tank_temperature }} °C (Ziel {{ target_temperature }} °C)"
+```
+
+Grenzen:
+
+- Jeder Start und jedes vorzeitige Beenden ist ein Schreibvorgang in die Regelung ([Schreiben](#schreiben)). Ein Lauf verursacht höchstens so viele Schreibvorgänge wie die maximale Anzahl Ladungen plus einen.
+- Mit aktivem Probelauf, dem Standard, springt der Schalter zurück. Der Blueprint versucht es dann erneut und meldet `not_reached` nach etwa 3 Minuten pro Versuch.
+- Die Störungsliste wird nur alle 10 Minuten gelesen, eine Störung kann den Lauf also verspätet beenden.
+- Nach einem Neustart von Home Assistant mit eingeschaltetem Helfer geht der Lauf weiter, die Ladungen werden aber neu gezählt.
+- Änderst du die Automation während eines Laufs oder lädst sie neu, endet der Lauf, der Helfer bleibt aber an. Schalte den Helfer dann aus und wieder ein.
+- Ein Schreibvorgang dauert bis zu etwa 20 Sekunden. Schaltest du den Helfer aus, während der Start noch gesendet wird, kann die Ladung trotzdem starten; schalte „1x Warmwasser“ dann aus, sobald der Schalter „ein“ zeigt.
+- Andere Automationen, die die Solltemperatur ändern oder denselben Schalter nutzen, etwa eine Legionellenschaltung oder der PV-Überschuss-Blueprint, können dazwischenfunken. Der Blueprint stimmt sich nicht mit ihnen ab.
+
 ## Entfernen
 
 Einstellungen › Geräte & Dienste › Wolf SmartSet › Drei-Punkte-Menü › *Löschen*. Das entfernt den Eintrag, seine Geräte und Entitäten. Der Schreibverlauf `.storage/wolf_smartset.<entry_id>.history` bleibt liegen; lösche ihn von Hand, wenn er weg soll. Aktiviere danach die Core-Integration „Wolf SmartSet Service“ wieder, falls du sie noch brauchst.

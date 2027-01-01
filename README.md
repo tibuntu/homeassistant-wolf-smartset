@@ -328,6 +328,53 @@ The conditions are: hot water temperature below the limit, the switch is off, an
 
 The automation fires when the surplus crosses the threshold. If a condition blocks it at that moment (warm tank, cooldown, switch already on), it waits for the next crossing. The surplus sensor and the threshold must use the same unit (W by default); with a kW sensor, set the threshold in kW.
 
+### Blueprint: hot water charge to target temperature
+
+The controller ends "1x Warmwasser" (`one_time_dhw_charge`) after about one hour, even if the setpoint has not been reached ([measurements](docs/phase2-measurements.md)). This blueprint starts the charge again until the tank is warm, for example to heat a cold tank in one go. You start and stop it with a toggle helper. Why this is a blueprint and not part of the integration: [ADR-Integration-022](docs/adr/ADR-Integration-022-dhw-charge-to-target-as-blueprint.md).
+
+The blueprint comes with English texts (badge below) and with German ones ([German README](README.de.md#blueprint-warmwasserladung-bis-zur-zieltemperatur)); both behave the same.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Ftibuntu%2Fhomeassistant-wolf-smartset%2Fmain%2Fblueprints%2Fautomation%2Fwolf_smartset%2Fdhw_charge_to_target.yaml)
+
+1. Create the toggle helper: Settings › Devices & services › Helpers › *Create helper* › *Toggle* (`input_boolean`). Use it only for this automation.
+2. Import the blueprint with the badge and create an automation from it.
+3. Turn the toggle on to start a run.
+
+| Input | Default | Meaning |
+|---|---|---|
+| Toggle helper | none | On starts a run, off stops it and ends the charge. |
+| One-time hot water charge switch | none | The "1x Warmwasser" switch (only switches of this integration are offered). |
+| Hot water temperature | none | Temperature sensor of the tank. |
+| Hot water setpoint | none | "Warmwassersolltemperatur eingestellt" (`set_dhw_temperature`). Read live, so a change during a run counts. |
+| Fault sensor | none | The *Fault* binary sensor (`fault`) of this integration. A fault ends the run. |
+| Tolerance | 0.5 K | The target counts as reached at the setpoint minus this value. The tank can stop just below the setpoint, so 0 may never be reached. |
+| Maximum number of charges | 3 | The run ends without success after this many charges. A charge that is already running when you turn the toggle on counts as the first. |
+| Actions at the end of a run | none | For example a notification. Not run when you turn the toggle off yourself. |
+
+A run ends when the target is reached, after the maximum number of charges, or on a fault. It then runs your actions and turns the toggle off, which also ends a charge that is still running. The actions have 5 minutes; after that the toggle turns off even if they failed or still run. They can use these variables:
+
+| Variable | Value |
+|---|---|
+| `result` | `reached`, `fault` or `not_reached` |
+| `tank_temperature` | Tank temperature at the end, `none` while unavailable |
+| `target_temperature` | Setpoint minus tolerance, `none` while unavailable |
+
+```yaml
+- action: notify.notify
+  data:
+    message: "Hot water: {{ result }}, {{ tank_temperature }} °C (target {{ target_temperature }} °C)"
+```
+
+Limits:
+
+- Each start, and each early stop, is a write to the controller ([Writing](#writing)). One run causes at most the maximum number of charges plus one writes.
+- With dry run on, the default, the switch snaps back. The blueprint then retries and reports `not_reached` after about 3 minutes per attempt.
+- The fault list is read only every 10 minutes, so a fault can stop the run late.
+- After a Home Assistant restart with the toggle on, the run resumes, but the charge count starts again.
+- Changing or reloading the automation during a run ends the run while the toggle stays on. Turn the toggle off and on again.
+- A write takes up to about 20 seconds. If you turn the toggle off while the start is still being sent, the charge can start anyway; turn the "1x Warmwasser" switch off once it shows on.
+- Other automations that change the setpoint or use the same switch, such as a legionella cycle or the PV surplus blueprint, can interfere. The blueprint does not coordinate with them.
+
 ## Removal
 
 Settings › Devices & services › Wolf SmartSet › three-dot menu › *Delete*. This removes the entry, its devices and entities. The write history `.storage/wolf_smartset.<entry_id>.history` stays behind; delete it by hand if you want it gone. Re-enable the core "Wolf SmartSet Service" integration afterwards if you still need it.
