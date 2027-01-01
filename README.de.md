@@ -306,7 +306,7 @@ Lass `device:` leer. Das Preset braucht 0.3.0 oder neuer, die Störungsanzeige 0
 
 ### Blueprint: Warmwasserladung bei PV-Überschuss
 
-Der Blueprint schaltet „1x Warmwasser“ (`one_time_dhw_charge`) einmal pro PV-Überschussphase ein. Er schaltet den Schalter nie aus: Die Regelung beendet die Ladung selbst, in der Messung nach etwa 16 Minuten ([Discovery](docs/discovery.md), Abschnitte 14 und 15). Das Wochenprogramm der Regelung bleibt die Grundlage; dies ist eine Ausnahme obendrauf.
+Der Blueprint schaltet „1x Warmwasser“ (`one_time_dhw_charge`) einmal pro PV-Überschussphase ein. Er schaltet den Schalter nie aus: Die Regelung beendet die Ladung selbst, normalerweise nach etwa einer Stunde, auch wenn die Solltemperatur nicht erreicht ist. Sie kann früher enden; ein früher Test endete nach etwa 16 Minuten ([Messungen](docs/phase2-measurements.md#2026-12-22-to-2027-01-01--duration-of-1x-warmwasser-recorder-read-only); [Discovery](docs/discovery.md), Abschnitte 14 und 15). Das Wochenprogramm der Regelung bleibt die Grundlage; dies ist eine Ausnahme obendrauf.
 
 Den Blueprint gibt es mit deutschen Texten (Button unten) und mit englischen ([englische README](README.md#blueprint-hot-water-charge-on-pv-surplus)); beide verhalten sich gleich.
 

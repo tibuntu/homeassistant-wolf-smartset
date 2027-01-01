@@ -601,6 +601,8 @@ Freigabe des Eigentümers; ein einziger Write, danach nur Polls. Ausgangslage 18
 3. Zusammen mit Abschnitt 14: Der Parameter hat einen lesbaren Zustand, die Regelung beendet ihn selbst, und Schreiben von 0 beendet ihn vorzeitig.
 4. **Entscheidung (Eigentümer, 2026-10-25):** Der Parameter bleibt ein `switch`. Er zeigt, ob 1x läuft, folgt dem Rücksetzen der Regelung über den Poll und kann die Ladung abbrechen. Ein `button` hätte das Abbrechen und den sichtbaren Zustand verloren.
 
+Spätere Messung: Normalerweise endet die Ladung nach etwa einer Stunde, siehe [Messungen](phase2-measurements.md#2026-12-22-to-2027-01-01--duration-of-1x-warmwasser-recorder-read-only).
+
 ## 16. Nachtrag 2026-10-26: Wiederkehrende Login-Ausfälle
 
 Quelle: HA-Log und Recorder der Anlage des Eigentümers, Quellcode von `wolf-comm` 0.0.52 (Bibliothek der Core-Integration `wolflink` in HA 2026.10.4).
