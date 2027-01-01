@@ -306,7 +306,7 @@ Leave `device:` unset. The preset needs 0.3.0 or newer, the fault display 0.8.1 
 
 ### Blueprint: hot water charge on PV surplus
 
-The blueprint turns on "1x Warmwasser" (`one_time_dhw_charge`) once per PV surplus episode. It never turns the switch off: the controller ends the charge itself, in the measurement after about 16 minutes ([discovery](docs/discovery.md), sections 14 and 15). The controller's weekly program stays the baseline; this is an exception on top of it.
+The blueprint turns on "1x Warmwasser" (`one_time_dhw_charge`) once per PV surplus episode. It never turns the switch off: the controller ends the charge itself, normally after about one hour, even if the setpoint has not been reached. It can end earlier; one early test ended after about 16 minutes ([measurements](docs/phase2-measurements.md#2026-12-22-to-2027-01-01--duration-of-1x-warmwasser-recorder-read-only); [discovery](docs/discovery.md), sections 14 and 15). The controller's weekly program stays the baseline; this is an exception on top of it.
 
 The blueprint comes with English texts (badge below) and with German ones ([German README](README.de.md#blueprint-warmwasserladung-bei-pv-überschuss)); both behave the same.
 
