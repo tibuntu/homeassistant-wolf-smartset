@@ -78,6 +78,34 @@ Without an S0 electricity meter the portal reports Verbrauch, JAZ, TAZ and MAZ a
 - **COP:** 994 kWh heat (Wolf's counters, HTG + DHW) / 183 kWh electricity (integrated `power_consumption_wp_ehz`) = about 5.4.
 - **Accuracy:** integrating the thermal power the same way gives 1153 kWh against 994 kWh on Wolf's own counter, 16 % too high. An integrated power sensor is therefore an estimate of ±15 to 20 %.
 
+## 2026-12-22 to 2027-01-01 – Duration of 1x Warmwasser (recorder, read-only)
+
+Setup: CHA with BM-2 and MM1, poll interval 120 s, DHW program on standby. Duration is the time the switch (`one_time_dhw_charge`) was on, so it includes the start delay and up to one poll interval. Only charges that no automation ended are counted.
+
+| Charges | Duration |
+|---|---|
+| 12 of 14 | 62 to 64 min |
+| 1 (26.12.) | 49 min, cause unknown |
+| 1 (25.12.) | 57 min, cause unknown |
+
+In all six of these charges from 28.12. to 01.01., `dhw_status` showed "1x Warmwasser" for 60 minutes (at poll resolution).
+
+The controller does not extend the hour when the setpoint has not been reached (48 °C in all four charges):
+
+| Charge | Tank at start | Tank at end |
+|---|---|---|
+| 28.12. 15:19 | 23 °C | 44.7 °C |
+| 30.12. 08:47 | 21 °C | 42.5 °C |
+| 31.12. 16:28 | 30.5 °C | 47.9 °C (peak) |
+| 01.01. 12:01 | 26.5 °C | 45.3 °C |
+
+Result: a charge normally lasts one hour, as Wolf's parameter text says (discovery 14), and ends whether or not the setpoint has been reached. The 16 minutes of discovery 15 are a real single measurement, taken during a large draw-off, but not typical.
+
+Consequences for automations:
+
+- Compare the tank with the setpoint minus a tolerance. On 31.12. the tank peaked at 47.9 °C with a setpoint of 48 °C, so a comparison with the exact setpoint would never have been true.
+- Do not use the diverter valve as the end signal. On 01.01. it switched to "Heizen" for about 8 minutes in the middle of a charge while the switch stayed on.
+
 ## Next measurements (HA test run)
 
 - Logins per day: not logged; only the diagnostics (`login_count`, `last_login`) have them. Availability from the recorder is the proxy (section above).
