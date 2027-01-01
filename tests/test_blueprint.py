@@ -63,10 +63,11 @@ def _without_texts(data: dict) -> dict:
     return {**data, "blueprint": meta}
 
 
-def test_german_blueprint_matches_english() -> None:
-    """Apart from the texts, the German blueprint is the English one."""
-    english = load_yaml(str(BLUEPRINT))
-    german = load_yaml(str(BLUEPRINT_DE))
+@pytest.mark.parametrize("name", ["dhw_charge_on_pv_surplus", "dhw_charge_to_target"])
+def test_german_blueprint_matches_english(name: str) -> None:
+    """Apart from the texts, each German blueprint is the English one."""
+    english = load_yaml(str(BLUEPRINT.with_name(f"{name}.yaml")))
+    german = load_yaml(str(BLUEPRINT.with_name(f"{name}_de.yaml")))
     assert _without_texts(german) == _without_texts(english)
     for key, spec in english["blueprint"]["input"].items():
         assert set(spec) & set(TEXT_FIELDS) == set(german["blueprint"]["input"][key]) & set(

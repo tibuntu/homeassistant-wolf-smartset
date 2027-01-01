@@ -1,0 +1,209 @@
+blueprint:
+  name: Wolf SmartSet - Warmwasserladung bis zur Zieltemperatur
+  description: >-
+    Heizt den Speicher mit „1x Warmwasser“ auf die Warmwasser-Solltemperatur. Die
+    Regelung beendet diese Ladung nach etwa einer Stunde, auch wenn die
+    Solltemperatur nicht erreicht ist; dieser Blueprint startet sie erneut, bis
+    der Speicher warm ist. Einen Lauf startest und stoppst du mit einem
+    Schalter-Helfer, der sich am Ende selbst ausschaltet. Jeder Start und jedes
+    vorzeitige Beenden ist ein Schreibvorgang in die Regelung (EEPROM) und läuft
+    durch die Schreib-Pipeline der Integration: Mit aktivem Probelauf (Standard)
+    wird nichts gesendet und der Lauf endet ohne Erfolg.
+  domain: automation
+  source_url: https://github.com/tibuntu/homeassistant-wolf-smartset/blob/main/blueprints/automation/wolf_smartset/dhw_charge_to_target_de.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    toggle:
+      name: Schalter-Helfer
+      description: >-
+        Ein startet einen Lauf, Aus stoppt ihn und beendet die Ladung. Lege ihn
+        unter Einstellungen › Geräte & Dienste › Helfer an und nutze ihn nur für
+        diese Automation.
+      selector:
+        entity:
+          domain: input_boolean
+    dhw_switch:
+      name: Schalter für einmalige Warmwasserladung
+      description: Der Schalter „1x Warmwasser“ der Integration Wolf SmartSet.
+      selector:
+        entity:
+          integration: wolf_smartset
+          domain: switch
+    dhw_temperature_sensor:
+      name: Warmwassertemperatur
+      description: Temperatursensor des Speichers.
+      selector:
+        entity:
+          domain: sensor
+          device_class: temperature
+    dhw_setpoint:
+      name: Warmwasser-Solltemperatur
+      description: >-
+        Die Warmwasser-Solltemperatur der Integration Wolf SmartSet. Sie wird
+        laufend gelesen, eine Änderung während eines Laufs zählt also.
+      selector:
+        entity:
+          integration: wolf_smartset
+          domain: number
+    fault_sensor:
+      name: Störungssensor
+      description: Der Störungssensor der Integration Wolf SmartSet. Eine Störung beendet den Lauf.
+      selector:
+        entity:
+          integration: wolf_smartset
+          domain: binary_sensor
+          device_class: problem
+    tolerance:
+      name: Toleranz
+      description: >-
+        Das Ziel gilt ab Solltemperatur minus diesem Wert als erreicht. Der
+        Speicher kann knapp unter der Solltemperatur stehen bleiben, 0 wird also
+        womöglich nie erreicht.
+      default: 0.5
+      selector:
+        number:
+          min: 0
+          max: 5
+          step: 0.1
+          unit_of_measurement: K
+          mode: box
+    max_charges:
+      name: Maximale Anzahl Ladungen
+      description: Nach so vielen Ladungen von je etwa einer Stunde endet der Lauf ohne Erfolg.
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+          mode: box
+    finish_actions:
+      name: Aktionen am Ende eines Laufs
+      description: >-
+        Zum Beispiel eine Benachrichtigung. Sie laufen nicht, wenn du den Helfer
+        selbst ausschaltest. Sie haben 5 Minuten Zeit, danach geht der Helfer
+        trotzdem aus. Verfügbare Variablen: result (reached, fault oder
+        not_reached), tank_temperature und target_temperature (Solltemperatur
+        minus Toleranz); eine Temperatur ist none, solange ihre Entität nicht
+        verfügbar ist.
+      default: []
+      selector:
+        action:
+
+# Turning the toggle off triggers the stop branch, which ends the current run.
+mode: restart
+
+variables:
+  switch_id: !input dhw_switch
+  temp_id: !input dhw_temperature_sensor
+  setpoint_id: !input dhw_setpoint
+  fault_id: !input fault_sensor
+  tolerance: !input tolerance
+  max_charges: !input max_charges
+
+triggers:
+  - trigger: state
+    entity_id: !input toggle
+    from: "off"
+    to: "on"
+    id: start
+  - trigger: homeassistant
+    event: start
+    id: resume
+  - trigger: state
+    entity_id: !input toggle
+    from: "on"
+    to: "off"
+    id: stop
+
+conditions:
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: stop
+      - condition: state
+        entity_id: !input toggle
+        state: "on"
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - if:
+              - condition: state
+                entity_id: !input dhw_switch
+                state: "on"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: !input dhw_switch
+    default:
+      # After a Home Assistant start the entities need a moment.
+      - wait_template: >-
+          {{ states(switch_id) in ['on', 'off'] and is_number(states(temp_id))
+             and is_number(states(setpoint_id)) }}
+        timeout:
+          minutes: 30
+        continue_on_timeout: true
+      # float(0) for the tank and float(99) for the setpoint, here and below:
+      # an unavailable entity must never count as "target reached".
+      - repeat:
+          while:
+            - "{{ repeat.index <= max_charges }}"
+            - "{{ states(temp_id) | float(0) < states(setpoint_id) | float(99) - tolerance }}"
+            - "{{ not is_state(fault_id, 'on') }}"
+          sequence:
+            # Already on: adopt the running charge.
+            - if:
+                - condition: state
+                  entity_id: !input dhw_switch
+                  state: "off"
+              then:
+                # Raises on a rate limit or a portal error; the run must go on.
+                - action: switch.turn_on
+                  target:
+                    entity_id: !input dhw_switch
+                  continue_on_error: true
+            # Spaces the attempts when the switch does not stay on.
+            - delay:
+                minutes: 3
+            # The switch is the end signal. The diverter valve is not: it can
+            # leave hot water in the middle of a charge.
+            - wait_template: >-
+                {{ states(temp_id) | float(0) >= states(setpoint_id) | float(99) - tolerance
+                   or is_state(switch_id, 'off') or is_state(fault_id, 'on') }}
+              timeout:
+                minutes: 75
+              continue_on_timeout: true
+      - variables:
+          result: >-
+            {% if states(temp_id) | float(0) >= states(setpoint_id) | float(99) - tolerance %}
+              reached
+            {% elif is_state(fault_id, 'on') %}
+              fault
+            {% else %}
+              not_reached
+            {% endif %}
+          tank_temperature: "{{ states(temp_id) | float(none) }}"
+          target_temperature: >-
+            {{ (states(setpoint_id) | float - tolerance) | round(1)
+               if is_number(states(setpoint_id)) else none }}
+      # The toggle goes off after the finish actions, because that ends this run.
+      # continue_on_error does not cover everything (unknown action, stop, an action
+      # that hangs), so the second branch resets the toggle if the first does not.
+      - parallel:
+          - sequence:
+              - sequence: !input finish_actions
+                continue_on_error: true
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: !input toggle
+          - sequence:
+              - delay:
+                  minutes: 5
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: !input toggle
